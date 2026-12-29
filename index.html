@@ -45,11 +45,11 @@ fieldset{border:0;margin:0;padding:0}.pick{display:grid;grid-template-columns:1f
 <form id="you" class="card one" novalidate hidden>
  <div class="row between"><h2>Who is counting?</h2><button class="small" type="button" id="exYou">Fill with an example</button></div>
  <p class="hint"><span class="must">*</span> You must fill this in.</p>
- <div><label for="pid">Your ID <span class="must" aria-hidden="true">*</span></label><input id="pid" aria-required="true" autocomplete="off" enterkeyhint="next"></div>
+ <div><label for="pid">Staff ID <span class="must" aria-hidden="true">*</span></label><input id="pid" aria-required="true" autocomplete="off" enterkeyhint="next"></div>
  <div><label for="pname">Your name <span class="must" aria-hidden="true">*</span></label><input id="pname" aria-required="true" autocomplete="off" enterkeyhint="next"></div>
  <div><label for="pmob">Mobile number <span class="must" aria-hidden="true">*</span></label><input id="pmob" aria-required="true" type="tel" inputmode="tel" autocomplete="off" placeholder="01XXXXXXXXX" enterkeyhint="go"></div>
  <p class="err" id="e0" role="alert" hidden></p><button class="main">Next</button>
- <p class="hint">You write this once. This device remembers it.</p>
+ <p class="hint">You write this once. This device remembers it.</p><p class="hint" id="phone"></p>
 </form>
 <form id="place" class="card one" novalidate hidden>
  <div class="row between"><h2>Where are you counting?</h2><button class="small" type="button" id="exPlace">Fill with an example</button></div>
@@ -190,6 +190,10 @@ const waiting=()=>S.lines.filter(l=>!l.sent&&!l.bad&&l.id!==W.edit&&!(l.shut&&Da
 // Asks the script to put the counts in the sheets. When something still waits there, it asks again, three times at most.
 let fillLater=0;function fillNow(wait,left){clearTimeout(fillLater);call('fillSheets',wait).then(s=>{if(s>0&&left)fillLater=setTimeout(()=>fillNow(false,left-1),s*1000)}).catch(()=>{})}
 function drawSync(){if(!ready)return;$('sync').textContent=(ZONE?ZONE+' zone. ':'')+(S.me?S.me.name:'Write your details to start');warn()}
+// Every count gets the code of this phone and a running number: K7P4M2QX-121-f3k. The code is made here one time. It says nothing about the phone or the person. The last 3 letters keep two counts apart even if a phone was copied.
+const DEV='annual-count-phone';let MINE='';
+const phone=()=>{let m=null;try{m=/^([A-Z0-9]{8})-(\d+)$/.exec(localStorage.getItem(DEV)||'')}catch(e){}if(!m){if(!MINE){const abc='BCDFGHJKMNPQRSTVWXYZ23456789',n=crypto.getRandomValues(new Uint32Array(8));MINE=[...n].map((x,i)=>abc[x%(i?28:20)]).join('')}m=[0,MINE,S.lines.reduce((a,l)=>l.id.startsWith(MINE+'-')?Math.max(a,+l.id.split('-')[1]):a,0)]}return MINE=m[1],[m[1],+m[2]]};
+const nextId=()=>{const[code,n]=phone();try{localStorage.setItem(DEV,code+'-'+(n+1))}catch(e){}return code+'-'+(n+1)+'-'+Math.random().toString(36).slice(2,5).padEnd(3,'0')};
 // Inside Google the form asks the script directly. On a website outside Google it sends the same questions to this address, without cookies, so the Google accounts on the phone do not matter.
 const HOME='https://script.google.com/macros/s/AKfycbxTzLNxVwb8h8q01HC2YV1TnpjtA-ftzs9JDLNa-wf6UuXnmNsg7GmqfNchGukwlRSYxg/exec',INSIDE=!!(window.google&&google.script&&google.script.run);
 const outside=async(name,arg)=>{const r=await fetch(HOME,{method:'POST',credentials:'omit',referrerPolicy:'no-referrer',body:JSON.stringify([name,arg===undefined?null:arg])}),a=JSON.parse(await r.text());if(a.error)throw new Error(a.error);return a.ok};
@@ -312,7 +316,7 @@ function count(force){
  if(same&&!force&&(!old||at(old)!==at(r))){$('twiceText').textContent=`Saved at ${when(same)}: ${`${fmt(same.qty)} ${same.uom}`.trim()}. Now: ${`${fmt(r.qty)} ${r.uom}`.trim()}.`;show('twice',true);$('twice').scrollIntoView({block:'center'});$('yesTwice').focus({preventScroll:true});return}
  if(old){const k=S.lines.indexOf(old),ch=[];if(key(old)!==key(r)||old.code!==r.code)ch.push(`item ${old.name} to ${r.name}`);if(old.qty!==r.qty||old.uom!==r.uom)ch.push(`quantity ${fmt(old.qty)}${old.uom!==r.uom?' '+old.uom:''} to ${fmt(r.qty)}${old.uom!==r.uom?' '+r.uom:''}`);if(old.dmg!==r.dmg)ch.push(`damaged ${fmt(old.dmg)} to ${fmt(r.dmg)}`);if(spot(old)!==spot(r))ch.push(`place ${spot(old)||'blank'} to ${spot(r)||'blank'}`);if(old.rem!==r.rem)ch.push('remarks');
   if(ch.length||String(old.parts)!==String(r.parts)){W.undo.push({id:old.id,was:old});S.lines[k]={...r,id:old.id,time:old.time,at:old.at,v:old.v+1,sent:false,log:[...(old.log||[]),`Changed at ${stamp()}: ${ch.join('; ')||'parts'}`]}}}
- else{const id=Date.now().toString(36)+Math.random().toString(36).slice(2,8);S.lines.push({...r,id,time:clock(),at:new Date().toISOString(),v:1,sent:false,log:[]});W.undo.push({id})}
+ else{const id=nextId();S.lines.push({...r,id,time:clock(),at:new Date().toISOString(),v:1,sent:false,log:[]});W.undo.push({id})}
  clearItem(true);draw();ok(`${old?'Changed':'Counted'}: ${r.name}, ${fmt(r.qty)} ${r.uom}`);$('q').focus()}
 let okEnd=0;const ok=t=>{say('ok',t);clearTimeout(okEnd);okEnd=setTimeout(()=>say('ok',''),5000)};
 
@@ -322,7 +326,7 @@ function leave(){if(S.me)S.w[S.me.id]=W;S.me=null;S.d0={};W=work();kind='';$('fl
 on('exYou','click',()=>{S.d0={pid:'100001',pname:'Example Person One',pmob:'01700000001'};fill();say('e0');keep()});
 on('you','input',()=>{F0.forEach(i=>S.d0[i]=$(i).value);say('e0');soon()});
 on('you','submit',e=>{e.preventDefault();const id=$('pid').value.trim(),name=$('pname').value.trim().replace(/\s+/g,' '),mobile=$('pmob').value.replace(/[\s-]/g,'').replace(/^\+?880/,'0');
- const bad=[['pid',/^[a-z0-9-]{3,}$/i.test(id),'Write your ID. Use only letters and numbers.'],['pname',name.length>2,'Write your name.'],['pmob',/^01[3-9]\d{8}$/.test(mobile),'Write an 11-digit mobile number that starts with 01.']].find(x=>!x[1]);if(bad){say('e0',bad[2]);$(bad[0]).focus();return}
+ const bad=[['pid',/^[a-z0-9-]{3,}$/i.test(id),'Write your Staff ID. Use only letters and numbers.'],['pname',name.length>2,'Write your name.'],['pmob',/^01[3-9]\d{8}$/.test(mobile),'Write an 11-digit mobile number that starts with 01.']].find(x=>!x[1]);if(bad){say('e0',bad[2]);$(bad[0]).focus();return}
  say('e0');say('msg');const same=S.me&&S.me.id===id;if(!same){if(S.me)S.w[S.me.id]=W;W={...work(),...S.w[id]};S.w[id]=W}
  S.me={id,name,mobile};S.d0={pid:id,pname:name,pmob:mobile};S.lines.forEach(l=>{if(l.staff===id&&!l.sub&&(l.person!==name||l.mobile!==mobile))Object.assign(l,{person:name,mobile,v:l.v+1,sent:false})});fill();go(W.s?'count':'place');W.s?next():$('fac').focus()});
 on('nav','click',e=>{const b=e.target.closest('button');if(b&&!b.disabled&&b.dataset.go!==S.view){if(W.edit)clearItem(true);say('msg');go(b.dataset.go)}});
@@ -367,7 +371,7 @@ on('dn','click',()=>$('dlg').close());on('dy','click',()=>{$('dlg').close();ask&
 on('submit','click',()=>{const L=mine(),c=L.filter(l=>l.un).length;dialog('Submit your counts?',`${W.s.factory}, ${W.s.org}. ${total(L)}.`,(c?`${many(c,'line')} not in the list. Someone will match ${c===1?'it':'them'} later. `:'')+(navigator.onLine?'Everything will be sent now.':'There is no internet. Everything stays on this device and is sent when the internet works. Do not clear this device before that.'),'Yes, submit',()=>{
  S.old.push({staff:S.me.id,name:W.s.factory+', ORG '+W.s.org,text:`${many(L.length,'line')}. Submitted at ${stamp()}`});S.lines.forEach(l=>{if(l.staff===S.me.id)l.sub=true});W.undo=[];W.d1={};W.s=null;clearItem(false);setTimeout(sendGroup,Math.random()*1500);say('msg',`Submitted ${many(L.length,'line')}. ${navigator.onLine?'':'They will be sent when the internet works. '}You can start the next place.`);go('place','fac')},
  kinds(L).map(s=>`<span class="tag ${s}">${WORD[s]}: ${L.filter(l=>l.st===s).length}</span>`).join(''))});
-on('out','click',()=>{const n=mine().length;dialog('Change person?',n?`${S.me.name} has ${many(n,'line')} not submitted. They stay on this device under ID ${S.me.id}.`:'The next person writes their own ID, name and mobile number.','','Change person',()=>{leave();say('msg');fill();go('you','pid')})});
+on('out','click',()=>{const n=mine().length;dialog('Change person?',n?`${S.me.name} has ${many(n,'line')} not submitted. They stay on this device under Staff ID ${S.me.id}.`:'The next person writes their own Staff ID, name and mobile number.','','Change person',()=>{leave();say('msg');fill();go('you','pid')})});
 wide.addEventListener('change',draw);
 let today=dayOf();setInterval(()=>{if(!ready||paused)return;if(dayOf()!==today){today=dayOf();draw();$('cdate').value=today}const w=waiting().length;if(!w){if(!busy)nextAt=0}else if(!nextAt)nextAt=Date.now()+every()*(.85+Math.random()*.3);else if(navigator.onLine&&Date.now()>=nextAt&&!busy)sendGroup();drawSync()},1000);
 // A phone stops this page when someone opens another app or locks the screen. So send what is waiting at once, and look again when they come back.
@@ -381,11 +385,11 @@ function load(){let o=null;try{o=JSON.parse(localStorage.getItem(KEY))}catch(e){
  if(S.me){W={...work(),...S.w[S.me.id]};['fac','ou','org'].forEach(k=>{if(W.d1[k]==='*'){W.d1[k]=W.d1[k+'Name']||'';W.d1.own={...(W.d1.own||{}),[k]:W.d1[k]}}});S.w[S.me.id]=W;const l=W.s&&LINES.find(l=>l[3]===W.s.orgCode&&l[2]===W.s.org);if(l){const ou=OUS.includes(W.s.ou)||(W.d1.own||{}).ou===W.s.ou?W.s.ou:l[1];const at=LINES.some(x=>x[0]===W.s.factory)||(W.d1.own||{}).fac===W.s.factory?W.s.factory:l[0];W.s.factory=at;W.s.ou=ou;if(W.d1.orgCode===l[3]){W.d1.fac=at;W.d1.ou=ou}}      // The location may have a new name in the list.
   if(W.code&&W.code!==NEW&&!W.item)W.code='';if(W.s&&(W.s.zone||'')!==ZONE&&!mine().length){W.s=null;W.d1={}}}}
 function use(text){const d=JSON.parse(text);if(d.problem)return;ZONE=d.zone||'';LINES=d.factories;OUS=d.ous||[];SHUT=d.shut||[];PACKS=(d.packs||[]).map(([k,n,lines])=>{const old=PACKS.find(p=>p.k===k);return old||{k,n,lines,got:0,raw:null,low:''}});
- EVERY=d.every*1000;TEST=d.test;$('ver').textContent='23'}
+ EVERY=d.every*1000;TEST=d.test;$('ver').textContent='24'}
 async function start(){show('again',false);$('waitText').textContent='Loading the lists';$('waitWhy').textContent='This takes a few seconds.';let text='';
  try{text=await call('getStart',ZONE);const no=JSON.parse(text).problem,pick=JSON.parse(text).choose||[];if(pick.length){$('waitText').textContent='Choose your zone';$('waitWhy').textContent='';pick.forEach(z=>{const b=document.createElement('button');b.type='button';b.className='main';b.style.margin='6px 0';b.textContent=z;b.onclick=()=>{location.search='?zone='+encodeURIComponent(z)};$('wait').append(b)});return}if(no){const left=(JSON.parse(localStorage.getItem(KEY)||'{}').lines||[]).filter(l=>!l.sent&&!l.bad).length,shut=JSON.parse(text).closed;$('waitText').textContent=shut?'Counting is closed':'This link does not work';$('waitWhy').textContent=no+(left?` ${many(left,'count')} on this device ${left===1?'was':'were'} not sent. Show this to the audit team, and do not clear this device.`:'');show('again',true);return}use(text);try{localStorage.setItem(LKEY,text)}catch(e){}}
  catch(e){try{text=localStorage.getItem(LKEY)||''}catch(x){}if(text)use(text);else{$('waitText').textContent='The lists did not load';$('waitWhy').textContent='Check the internet and try again.';show('again',true);return}}
  try{localStorage.setItem('annual-count-test','1');canSave=localStorage.getItem('annual-count-test')==='1'}catch(e){canSave=false}
- show('wait',false);show('strip',TEST);show('exYou',TEST);show('exPlace',TEST);load();ready=true;claim();fill();draw();getItems();getStock()}
+ show('wait',false);show('strip',TEST);show('exYou',TEST);show('exPlace',TEST);load();ready=true;{const[c,n]=phone();if(!n)try{localStorage.setItem(DEV,c+'-0')}catch(e){}$('phone').textContent='Code of this phone: '+c}claim();fill();draw();getItems();getStock()}
 on('again','click',start);start();
 }</script></body></html>
