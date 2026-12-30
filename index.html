@@ -105,7 +105,7 @@ table{width:100%;border-collapse:collapse;font-size:15px}th{text-align:start;fon
 #gone summary{min-height:44px;font-weight:600;cursor:pointer;align-content:center}#gone .row{border-top:1px solid var(--line);padding-block:8px}
 dialog{border:0;border-radius:14px;background:var(--card);color:var(--ink);max-width:460px;width:calc(100% - 32px);padding:22px}dialog::backdrop{background:rgb(0 0 0/.5)}dialog>div{display:grid;gap:14px}#dt{white-space:pre-line}
 </style>
-<div id="review" hidden style="display:grid;gap:16px"><section class="card"><div class="row between"><div><h2>Review your counts</h2><p class="hint" id="rw"></p><p class="hint sum"></p></div><button class="small" type="button" id="undo3">Undo</button></div>
+<div id="review" hidden style="display:grid;gap:16px"><section class="card"><div><h2>Review your counts</h2><p class="hint" id="rw"></p><p class="hint sum"></p></div>
  <button class="done" type="button" id="submit">Submit my counts</button>
  <div><label for="flt">Find in your counts</label><input id="flt" type="search" autocomplete="off"></div><div class="row chips" id="chips"></div>
  <div id="lines2"></div><button class="small" type="button" id="more2" hidden>Show 100 more</button><details id="gone" hidden><summary id="goneN"></summary><div id="goneL"></div></details></section>
@@ -115,14 +115,14 @@ dialog{border:0;border-radius:14px;background:var(--card);color:var(--ink);max-w
 <dialog id="dlg"><div><h2 id="dh"></h2><p id="dt"></p><div id="ds" class="row"></div><p id="dw"></p><div class="row"><button class="done" type="button" id="dy"></button><button type="button" id="dn">Go back</button></div></div></dialog>
 
 <script>{
-let LINES=[],OUS=[],SHUT=[],PACKS=[],EVERY=5000,TEST=false;
+let LINES=[],OUS=[],SHUT=[],PACKS=[],EVERY=5000,TEST=false,FRESH=0,AHEAD=0;
 const UNITS=['Piece','Kilogram','Pair','Set','Packet','Box','Bag','Roll','Metre','Litre'],WHOLE=/^(pieces?|pcs|pair|pai|set|packet|pkt|pack|box|bag|rolls?|rol|nos|ea|unt)$/i;
 const WORD={a:'Available',n:'Not available',c:'Check',s:'No book stock yet'},KEY='annual-count-13',LKEY='annual-count-lists-16-'+(document.body.dataset.zone||new URLSearchParams(location.search).get('zone')||''),NEW='*';
 let ZONE=document.body.dataset.zone||new URLSearchParams(location.search).get('zone')||'';
 const $=i=>document.getElementById(i),all=q=>[...document.querySelectorAll(q)],esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const F0=['pid','pname','pmob'],F1=['fac','orgCode','org','ou','building','floor'],F2=['rack','bin','clue','newName','newCode','newUnit','qty','dmg','rem'],wide=matchMedia('(min-width:1080px)');
 const work=()=>({s:null,d1:{},d2:{},parts:[],code:'',item:null,edit:'',undo:[]});
-const blank=()=>({v:3,me:null,d0:{},view:'you',w:{},lines:[],old:[]});
+const blank=()=>({v:3,me:null,d0:{},view:'you',w:{},lines:[],old:[],fresh:{}});
 let S=blank(),W=work(),kind='',ask=null,nextAt=0,busy=false,tries=0,paused=false,canSave=true,ready=false;
 const APPLE=/iPhone|iPad|iPod/.test(navigator.userAgent)||(/Macintosh/.test(navigator.userAgent)&&navigator.maxTouchPoints>1);
 const keep=()=>{if(paused||!ready)return;try{localStorage.setItem(KEY,JSON.stringify(S));canSave=true}catch(e){canSave=false}warn()};
@@ -211,11 +211,11 @@ async function sendGroup(){
  if(busy||paused||S.why)return;const g=[];let size=0;for(const l of waiting()){if(g.length&&l.staff!==g[0].staff)continue;const n=encodeURIComponent(JSON.stringify(parcel(l))).length;if(g.length>=40||size+n>38000)break;g.push(l);size+=n}
  if(!g.length||!navigator.onLine){nextAt=0;drawSync();return}busy=true;drawSync();
  if(S.me&&S.tell&&S.tell<4){telling=0;await tell();if(S.why||(S.tell&&S.tell<4)){busy=false;nextAt=S.why?0:Date.now()+15000;drawSync();return}}      // After 3 times without an answer the counts go anyway. Staff Check still finds a wrong birthday code.
- try{const a=await call('receiveCounts',JSON.stringify({group:phone()[0]+'.'+Date.now().toString(36)+Math.random().toString(36).slice(2,8),model:MODEL,b:g[0].staff===uid()?S.me.b:undefined,lines:g.map(parcel)}));
+ try{const a=await call('receiveCounts',JSON.stringify({group:phone()[0]+'.'+Date.now().toString(36)+Math.random().toString(36).slice(2,8),model:MODEL,b:g[0].staff===uid()?S.me.b:undefined,f:S.fresh,now:Date.now(),lines:g.map(parcel)}));
   for(const[id,v]of a.saved){const l=S.lines.find(l=>l.id===id);if(l&&l.v===v){l.sent=true;if(l.shut){l.shut=0;SHUT=SHUT.filter(x=>low(x[1])!==low(l.orgCode))}}}
   for(const[id,...p]of a.closed||[]){const l=S.lines.find(l=>l.id===id);if(l){l.shut=Date.now();if(!shutCode(p[1]))SHUT.push(p)}}      // Closed there: the count stays on this device, and it is tried again every 5 minutes.
   for(const b of a.refused){const l=S.lines.find(l=>l.id===b.id);if(l)l.bad=b.why}
-  tries=0;nextAt=0;if(a.pace)EVERY=a.pace*1000;if(a.fill)fillNow(false,3);else{clearTimeout(fillLater);fillLater=setTimeout(()=>fillNow(false,3),26000)}}catch(e){tries++;nextAt=Date.now()+15000*Math.min(8,2**(tries-1))*(1+Math.random())}
+  tries=0;nextAt=0;if(a.fresh&&a.fresh[low(ZONE)]>(S.fresh[low(ZONE)]||0))try{use(await call('getStart',ZONE),true);if(renew()){show('strip',TEST);fill();draw()}}catch(e){}if(a.pace)EVERY=a.pace*1000;if(a.fill)fillNow(false,3);else{clearTimeout(fillLater);fillLater=setTimeout(()=>fillNow(false,3),26000)}}catch(e){tries++;nextAt=Date.now()+15000*Math.min(8,2**(tries-1))*(1+Math.random())}
  busy=false;drawSync();drawList();keep();if(!tries&&waiting().length&&(g.length>=40||size>30000))nextAt=Date.now()+1000+Math.random()*2000}
 function drawItem(){
  const c=W.code,on=!!c&&!!W.s,un=c===NEW;show('find',!on);show('item',on);show('amount',on);show('newBox',on&&un);
@@ -240,7 +240,7 @@ function drawList(){
  if(S.view==='count'){const N=wide.matches?50:20,P=L.slice(0,N);$('lines1').innerHTML=wide.matches?grid(P,false):cards(P);say('more1',L.length>N?`These are the newest ${N}. All ${fmt(L.length)} are in part 4, Review.`:'')}
  if(S.view==='review'){$('lines2').innerHTML=(wide.matches?grid(F.slice(0,shown),true):cards(F.slice(0,shown)))||(L.length?'<p>No line matches.</p>':'');$('chips').innerHTML=[['','All',L.length],...kinds(L).map(k=>[k,WORD[k],L.filter(l=>l.st===k).length])].map(([k,w,n])=>`<button class="small" type="button" data-k="${k}" aria-pressed="${kind===k}">${w}: ${n}</button>`).join('');show('more2',F.length>shown)}
  show('gone',D.length);$('goneN').textContent=many(D.length,'deleted line');$('goneL').innerHTML=D.map(l=>`<div class="row between"><span>${esc(l.name)}, ${fmt(l.qty)} ${esc(l.uom)}</span><button class="small" type="button" data-r="${l.id}">Put back</button></div>`).join('');
- ['undo2','undo3'].forEach(i=>$(i).disabled=!W.undo.length||!!W.edit);$('submit').disabled=!L.length||!!W.edit||!W.s;
+ $('undo2').disabled=!W.undo.length||!!W.edit;$('submit').disabled=!L.length||!!W.edit||!W.s;
  const O=S.old.filter(o=>o.staff===uid());show('oldCard',O.length);$('old').innerHTML=[...O].reverse().map(o=>`<div><strong>${esc(o.name)}</strong><p class="hint">${esc(o.text)}</p></div>`).join('')}
 function fill(){F0.forEach(i=>$(i).value=S.d0[i]||'');F1.forEach(i=>$(i).value=W.d1[i]||'');F2.forEach(i=>$(i).value=W.d2[i]||'');$('cdate').value=dayOf();lastFac=W.d1.fac||'';shut();ouNote()}
 function clearItem(stay){W.code='';W.item=null;W.parts=[];W.edit='';W.d2=stay?{rack:$('rack').value,bin:$('bin').value,clue:$('clue').value}:{};$('q').value='';$('parts').dataset.c='';hits();say('e2');show('twice',false);fill()}
@@ -265,7 +265,7 @@ async function getItems(){
    for(let i=0;i<P.n;i++){const k=P.k+'|'+i;let b=null,rest=4000;try{b=d&&await inStore(d,'readonly',s=>s.get(k))}catch(e){d=null}
     while(!b){if(!navigator.onLine){await wait(4000);continue}
      let s=null;try{s=await call('getItemPiece',k)}catch(e){await wait(rest+Math.random()*rest);rest=Math.min(60000,rest*2);continue}
-     if(!s){PACKS=[];getting=false;use(await call('getStart',ZONE));note();return getItems()}      // The list changed in the meantime.
+     if(!s){PACKS=[];getting=false;use(await call('getStart',ZONE),true);note();return getItems()}      // The list changed in the meantime.
      b=Uint8Array.from(atob(s),c=>c.charCodeAt(0));try{d&&await inStore(d,'readwrite',s=>s.put(b,k))}catch(e){d=null}}
     bits.push(b);P.got=i+1;note()}
    await unpack(P,bits,d)}
@@ -402,7 +402,7 @@ const listClick=e=>{const b=e.target.closest('button');if(!b)return;const id=b.d
  if(b.dataset.d||b.dataset.r){if(W.edit)clearItem(true);W.undo.push({id,was:l});S.lines[S.lines.indexOf(l)]={...l,del:!!b.dataset.d,v:up(l.v),sent:false,log:[...(l.log||[]),`${b.dataset.d?'Deleted':'Put back'} at ${stamp()}`]};draw();return}
  clearItem(true);W.edit=id;W.code=l.un?NEW:l.code;W.item=l.un?null:{c:l.code,n:l.name,u:l.uom,p:(l.parts||[]).length||1};W.parts=(l.parts||[]).map(String);W.d2={rack:l.rack,bin:l.bin,clue:l.clue,newName:l.un&&!l.name.startsWith(NONAME)?l.name:'',newCode:l.un?l.code:'',newUnit:l.un&&l.uom?(inList('newUnit',l.uom)||(S.units=[...(S.units||[]),l.uom]),l.uom):'',qty:l.parts?'':String(l.qty),dmg:l.dmg?String(l.dmg):'',rem:l.rem};fill();go('count',l.parts?'part0':'qty')};
 ['lines1','lines2','goneL'].forEach(i=>on(i,'click',listClick));
-['undo2','undo3'].forEach(i=>on(i,'click',()=>{const u=W.undo.pop();if(!u)return;const k=S.lines.findIndex(l=>l.id===u.id),l=S.lines[k],log=[...(l.log||[]),`Undone at ${stamp()}`];S.lines[k]=u.was?{...u.was,v:up(l.v),sent:false,log}:{...l,del:true,v:up(l.v),sent:false,log};draw()}));
+on('undo2','click',()=>{const u=W.undo.pop();if(!u)return;const k=S.lines.findIndex(l=>l.id===u.id),l=S.lines[k],log=[...(l.log||[]),`Undone at ${stamp()}`];S.lines[k]=u.was?{...u.was,v:up(l.v),sent:false,log}:{...l,del:true,v:up(l.v),sent:false,log};draw()});
 on('flt','input',()=>{shown=100;drawList()});on('more2','click',()=>{shown+=100;drawList()});on('chips','click',e=>{const b=e.target.closest('button');if(b){kind=b.dataset.k;drawList()}});
 function dialog(h,t,w,y,f,chips=''){$('dh').textContent=h;$('dt').textContent=t;$('ds').innerHTML=chips;$('dw').textContent=w;$('dy').textContent=y;ask=f;$('dlg').showModal()}
 on('dn','click',()=>$('dlg').close());on('dy','click',()=>{$('dlg').close();ask&&ask()});
@@ -424,13 +424,19 @@ addEventListener('beforeunload',e=>{if(S.lines.some(l=>!l.sent&&!l.bad&&!l.shut)
 const claim=()=>{try{localStorage.setItem('annual-count-tab',Math.random()+'')}catch(e){}};
 addEventListener('storage',e=>{if((e.key===KEY||e.key==='annual-count-tab')&&ready&&!paused){paused=true;$('twoTabs').showModal()}});$('twoTabs').addEventListener('cancel',e=>e.preventDefault());
 on('useThis','click',()=>{paused=false;claim();$('twoTabs').close();load();fill();draw()});
-function load(){let o=null;try{o=JSON.parse(localStorage.getItem(KEY))}catch(e){}if(o&&o.v===3)S={...blank(),...o};const old=Date.now()-3*864e5;S.lines=S.lines.filter(l=>!(l.sub&&l.sent&&Date.parse(l.at)<old));
+// The audit team pressed "Start fresh": the test is over in this zone. This device forgets its older counts there, one time, and asks for the details again.
+// Counts that were made after that moment stay. AHEAD: how much the clock of this device is wrong. The phone code never changes.
+function renew(){const z=low(ZONE),here=l=>low(l.zone||'')===z;S.fresh=S.fresh||{};if(!(FRESH>(S.fresh[z]||0)))return false;S.fresh={...S.fresh,[z]:FRESH};
+ const n=S.lines.length,was=!!S.me;S.lines=S.lines.filter(l=>!here(l)||Date.parse(l.at)-AHEAD>=FRESH);const gone=n-S.lines.length;
+ if(S.lines.some(here)||(n&&!gone)){if(gone){S.old=[];Object.values(S.w).forEach(w=>{w.undo=[];if(w.edit&&!S.lines.some(l=>l.id===w.edit))Object.assign(w,{edit:'',code:'',item:null,parts:[],d2:{}})})}return!!gone}
+ S={...blank(),lines:S.lines,fresh:S.fresh,units:S.units};W=work();kind='';$('pbirth').value='';const[c,k]=phone();savePhone(c,k);if(was)say('msg','The test is over. The test counts are removed from this device. Write your own details one time to start.');return true}
+function load(){let o=null;try{o=JSON.parse(localStorage.getItem(KEY))}catch(e){}if(o&&o.v===3)S={...blank(),...o};renew();const old=Date.now()-3*864e5;S.lines=S.lines.filter(l=>!(l.sub&&l.sent&&Date.parse(l.at)<old));
  if(S.me){W={...work(),...S.w[S.me.id]};['fac','ou','org'].forEach(k=>{if(W.d1[k]==='*'){W.d1[k]=W.d1[k+'Name']||'';W.d1.own={...(W.d1.own||{}),[k]:W.d1[k]}}});S.w[S.me.id]=W;const l=W.s&&LINES.find(l=>l[3]===W.s.orgCode&&l[2]===W.s.org);if(l){const ou=OUS.includes(W.s.ou)||(W.d1.own||{}).ou===W.s.ou?W.s.ou:l[1];const at=LINES.some(x=>x[0]===W.s.factory)||(W.d1.own||{}).fac===W.s.factory?W.s.factory:l[0];W.s.factory=at;W.s.ou=ou;if(W.d1.orgCode===codeOf(l)){W.d1.fac=at;W.d1.ou=ou}}      // The location may have a new name in the list.
   if(W.code&&W.code!==NEW&&!W.item)W.code='';if(W.s&&(W.s.zone||'')!==ZONE&&!mine().length){W.s=null;W.d1={}}}}
-function use(text){const d=JSON.parse(text);if(d.problem)return;ZONE=d.zone||'';LINES=d.factories;OUS=d.ous||[];SHUT=d.shut||[];PACKS=(d.packs||[]).map(([k,n,lines])=>{const old=PACKS.find(p=>p.k===k);return old||{k,n,lines,got:0,raw:null,low:''}});
- EVERY=d.every*1000;TEST=d.test;$('ver').textContent='32'}
+function use(text,live){const d=JSON.parse(text);if(d.problem)return;if(live&&d.now)AHEAD=Date.now()-d.now;FRESH=d.fresh||0;ZONE=d.zone||'';LINES=d.factories;OUS=d.ous||[];SHUT=d.shut||[];PACKS=(d.packs||[]).map(([k,n,lines])=>{const old=PACKS.find(p=>p.k===k);return old||{k,n,lines,got:0,raw:null,low:''}});
+ EVERY=d.every*1000;TEST=d.test;$('ver').textContent='36'}
 async function start(){show('again',false);$('waitText').textContent='Loading the lists';$('waitWhy').textContent='This takes a few seconds.';let text='';
- try{text=await call('getStart',ZONE);const no=JSON.parse(text).problem,pick=JSON.parse(text).choose||[];if(pick.length){$('waitText').textContent='Choose your zone';$('waitWhy').textContent='';pick.forEach(z=>{const b=document.createElement('button');b.type='button';b.className='main';b.style.margin='6px 0';b.textContent=z;b.onclick=()=>{location.search='?zone='+encodeURIComponent(z)};$('wait').append(b)});return}if(no){const left=(JSON.parse(localStorage.getItem(KEY)||'{}').lines||[]).filter(l=>!l.sent&&!l.bad).length,shut=JSON.parse(text).closed;$('waitText').textContent=shut?'Counting is closed':'This link does not work';$('waitWhy').textContent=no+(left?` ${many(left,'count')} on this device ${left===1?'was':'were'} not sent. Show this to the audit team, and do not clear this device.`:'');show('again',true);return}use(text);try{localStorage.setItem(LKEY,text)}catch(e){}}
+ try{text=await call('getStart',ZONE);const no=JSON.parse(text).problem,pick=JSON.parse(text).choose||[];if(pick.length){$('waitText').textContent='Choose your zone';$('waitWhy').textContent='';pick.forEach(z=>{const b=document.createElement('button');b.type='button';b.className='main';b.style.margin='6px 0';b.textContent=z;b.onclick=()=>{location.search='?zone='+encodeURIComponent(z)};$('wait').append(b)});return}if(no){const left=(JSON.parse(localStorage.getItem(KEY)||'{}').lines||[]).filter(l=>!l.sent&&!l.bad).length,shut=JSON.parse(text).closed;$('waitText').textContent=shut?'Counting is closed':'This link does not work';$('waitWhy').textContent=no+(left?` ${many(left,'count')} on this device ${left===1?'was':'were'} not sent. Show this to the audit team, and do not clear this device.`:'');show('again',true);return}use(text,true);try{localStorage.setItem(LKEY,text)}catch(e){}}
  catch(e){try{text=localStorage.getItem(LKEY)||''}catch(x){}if(text)use(text);else{$('waitText').textContent='The lists did not load';$('waitWhy').textContent='Check the internet and try again.';show('again',true);return}}
  try{localStorage.setItem('annual-count-test','1');canSave=localStorage.getItem('annual-count-test')==='1'}catch(e){canSave=false}
  show('wait',false);show('strip',TEST);load();ready=true;{const[c,n,own]=phone();savePhone(c,n,own||(S.me&&S.lines.some(l=>l.id.startsWith(c+'-')&&l.staff===S.me.id)?S.me.id:''))}claim();fill();draw();getItems();getStock();setTimeout(pull,3000+Math.random()*9000)}
