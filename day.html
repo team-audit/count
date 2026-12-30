@@ -34,7 +34,7 @@ table{width:100%;border-collapse:collapse;font-size:15px}th{text-align:start;fon
 dialog{border:0;border-radius:14px;background:var(--card);color:var(--ink);max-width:520px;width:calc(100% - 24px);padding:22px}dialog::backdrop{background:rgb(0 0 0/.5)}dialog>div,dialog>form{display:grid;gap:14px}#dt{white-space:pre-line}#qty,#dmg{font-size:22px;font-weight:700}
 </style></head><body>
 <header><div class="wrap"><h1>My day</h1><p id="who">Check your own counts</p></div></header>
-<div class="note" id="strip" hidden><div class="wrap" style="padding-block:9px">Test version 31. Your changes really go to the Google Sheet.</div></div>
+<div class="note" id="strip" hidden><div class="wrap" style="padding-block:9px">Test version 32. Your changes really go to the Google Sheet.</div></div>
 <nav aria-label="Parts of the page"><div class="wrap" id="nav"><button type="button" data-go="you">1. You</button><button type="button" data-go="day" disabled>2. My day</button></div></nav>
 <main class="wrap">
 <div id="wait" class="card one" hidden><h2 id="waitText">Loading</h2><p class="hint" id="waitWhy">This takes a few seconds.</p></div>
@@ -115,7 +115,7 @@ function draw(){
  $('days').innerHTML=[[today,'Today'],[before,'Yesterday']].map(([k,w])=>`<button class="small" type="button" data-day="${k}" aria-pressed="${k===day}">${w}</button>`).join('')+`<label for="other" class="hint" style="margin:0">Another day</label><input type="date" id="other" max="${today}" value="${day===today||day===before?'':day}">`;
  show('mine',!!D);if(!D){$('sum').textContent='';$('phones').textContent='';$('others').innerHTML='';return}
  $('sum').innerHTML=`${esc(dayText(day))}: ${L.length?`<strong>${many(L.length,'count')}</strong> in ${many(O.length,'ORG')}`:'no counts'}.`;
- $('phones').textContent=D.phones.length>1?`You counted with ${D.phones.length} phones: ${D.phones.map(p=>phoneName(p.phone)).join(', ')}.`:'';
+ $('phones').textContent=D.phones.length>1?`You counted with ${D.phones.length} phones: ${D.phones.map(p=>`${phoneName(p.phone)} (${p.phone})`).join(', ')}.`:D.phones.length?`Phone code: ${D.phones[0].phone}`:'';
  const gone=D.phones.filter(p=>p.gone);say('shut',gone.length?`The team leader removed the counts of your ${gone.length===D.phones.length?'phone':gone.map(p=>phoneName(p.phone)).join(', ')}. Ask your team leader about it.`:D.shut.length?`Counting is closed for ORG ${D.shut.join(', ')}. Those counts cannot be changed now.`:'');
  $('orgs').innerHTML=O.length>1?[['','All ORGs',L.length],...O.map(l=>[l.orgCode,orgName(l),L.filter(x=>x.orgCode===l.orgCode).length])].map(([k,w,n])=>`<button class="small" type="button" data-org="${esc(k)}" aria-pressed="${org===k}">${esc(w)}: ${fmt(n)}</button>`).join(''):O.length?`<p class="hint">ORG ${esc(orgName(O[0]))}</p>`:'';
  const F=L.filter(l=>(!org||l.orgCode===org)&&(!t||low([l.name,l.code,l.rack,l.bin,l.clue,l.building,l.rem].join(' ')).includes(t)));
