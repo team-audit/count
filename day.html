@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex"><title>My day, annual inventory count</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;600;700&display=swap">
+<style>
+:root{color-scheme:light;--bg:#FAF6EF;--card:#FFFFFF;--ink:#2B2A28;--soft:#5E5A53;--line:#D9D1C3;--good:#1B8348;--warn:#F5B301;--bad:#C0392B;--blue:#2F6FB0;--orange:#E8742A;--on:#FFFFFF;--dark:#2B2A28}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Schibsted Grotesk",system-ui,sans-serif;overflow-x:clip}
+h1,h2,p{margin:0}h2{font-size:21px;line-height:1.2}
+button,input,select{font:inherit;color:inherit;border-radius:8px}
+button{min-height:46px;padding:9px 16px;border:1.5px solid var(--line);background:var(--card);font-weight:600;cursor:pointer}button:disabled{opacity:.45;cursor:default}
+button.main{background:var(--blue);border-color:var(--blue);color:var(--on)}button.done{background:var(--good);border-color:var(--good);color:var(--on)}button.small{min-height:44px;padding:6px 13px;font-size:15px}
+input,select{width:100%;min-height:50px;padding:10px 12px;border:1.5px solid var(--line);background:var(--card)}
+:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+label,legend{display:block;font-weight:600;margin-bottom:5px;padding:0}.hint{color:var(--soft);font-size:14px;font-weight:400}.err{color:var(--bad);font-weight:600;font-size:15px}
+.wrap{max-width:1240px;margin:auto;padding-inline:16px}.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}.between{justify-content:space-between}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+.must{color:var(--bad);font-weight:700}
+</style>
+<style>
+header{background:var(--blue);color:var(--on);padding-block:14px}h1{font-size:clamp(21px,4vw,30px);line-height:1.1}header p{font-size:15px}
+.note{background:var(--warn);color:var(--dark);font-size:15px}
+nav{background:var(--card);border-bottom:1px solid var(--line)}nav .wrap{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));padding-inline:max(0px,calc((100% - 1240px)/2))}
+nav button{border:0;border-radius:0;border-bottom:4px solid transparent;background:none;padding:9px 4px;font-size:15px}nav button[aria-current]{border-color:var(--blue);color:var(--blue)}nav button:focus-visible{outline-offset:-4px}
+main{padding-block:18px 60px;display:grid;gap:16px}.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px;display:grid;gap:16px;align-content:start}
+.one{max-width:560px;width:100%;margin-inline:auto}.two{display:grid;align-items:end;gap:14px;grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+.tag{display:inline-block;border-radius:6px;padding:2px 9px;font-size:14px;font-weight:700;white-space:nowrap}.a{background:var(--good);color:var(--on)}.n{background:var(--warn);color:var(--dark)}.c{background:var(--bad);color:var(--on)}.s{background:var(--line);color:var(--ink)}
+.box{border:2px solid var(--line);border-radius:10px;padding:12px 14px;display:grid;gap:6px}.box.bw{border-color:var(--warn)}.box.bc{border-color:var(--bad)}.box p{overflow-wrap:anywhere}
+.line{border-top:1px solid var(--line);padding-block:12px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 14px}.line b.q{display:block;font-size:22px;line-height:1.1;text-align:end}.line .acts{grid-column:1/-1;margin-top:6px}.line p{overflow-wrap:anywhere}
+table{width:100%;border-collapse:collapse;font-size:15px}th{text-align:start;font-size:14px;color:var(--soft);font-weight:600;padding:6px 8px;border-bottom:2px solid var(--line)}td{padding:9px 8px;border-bottom:1px solid var(--line);vertical-align:top}td.q,th.q{text-align:end}td.q b{font-size:18px}td .tag{font-size:13px;margin-bottom:4px}td:last-child{white-space:nowrap;text-align:end}
+.chips button[aria-pressed=true]{border-color:var(--blue);box-shadow:inset 0 0 0 1px var(--blue)}#days input{width:auto;min-height:44px;padding:6px 10px;font-size:15px}
+#gone summary{min-height:44px;font-weight:600;cursor:pointer;align-content:center}#gone .row{border-top:1px solid var(--line);padding-block:8px}
+dialog{border:0;border-radius:14px;background:var(--card);color:var(--ink);max-width:520px;width:calc(100% - 24px);padding:22px}dialog::backdrop{background:rgb(0 0 0/.5)}dialog>div,dialog>form{display:grid;gap:14px}#dt{white-space:pre-line}#qty,#dmg{font-size:22px;font-weight:700}
+</style></head><body>
+<header><div class="wrap"><h1>My day</h1><p id="who">Check your own counts</p></div></header>
+<div class="note" id="strip" hidden><div class="wrap" style="padding-block:9px">Test version 31. Your changes really go to the Google Sheet.</div></div>
+<nav aria-label="Parts of the page"><div class="wrap" id="nav"><button type="button" data-go="you">1. You</button><button type="button" data-go="day" disabled>2. My day</button></div></nav>
+<main class="wrap">
+<div id="wait" class="card one" hidden><h2 id="waitText">Loading</h2><p class="hint" id="waitWhy">This takes a few seconds.</p></div>
+<p id="msg" class="card one" role="status" hidden></p>
+<form id="you" class="card one" novalidate hidden>
+ <h2>Who are you?</h2>
+ <p class="hint">Write the same details as in part 1 of the counting form. <span class="must">*</span> You must fill this in.</p>
+ <div><label for="pid">Staff ID <span class="must" aria-hidden="true">*</span></label><input id="pid" aria-required="true" autocomplete="off" enterkeyhint="next"></div>
+ <div><label for="pname">Your name <span class="must" aria-hidden="true">*</span></label><input id="pname" aria-required="true" autocomplete="off" enterkeyhint="next"></div>
+ <div><label for="pmob">Mobile number <span class="must" aria-hidden="true">*</span></label><input id="pmob" aria-required="true" type="tel" inputmode="tel" autocomplete="off" placeholder="01XXXXXXXXX" enterkeyhint="next"></div>
+ <div><label for="pbirth">Birthday code <span class="must" aria-hidden="true">*</span></label><input id="pbirth" aria-required="true" inputmode="numeric" autocomplete="off" placeholder="DDMMYYYY" aria-describedby="birthT" enterkeyhint="go"><p class="hint" id="birthT" role="status"></p></div>
+ <p class="err" id="e0" role="alert" hidden></p><button class="main" id="open">Open my day</button>
+</form>
+<div id="day" hidden style="gap:16px">
+<section class="card"><div class="row between"><div><h2>Your counts</h2><p id="sum"></p><p class="hint" id="phones"></p></div><button class="small" type="button" id="look">Look again</button></div>
+ <div class="row chips" id="days"></div>
+ <p id="shut" class="box bw" hidden></p>
+ <div id="mine"><div class="row chips" id="orgs"></div>
+ <div style="margin-top:14px"><label for="flt">Find in your counts</label><input id="flt" type="search" autocomplete="off"></div>
+ <div id="lines" style="margin-top:14px"></div><button class="small" type="button" id="more" hidden>Show 100 more</button>
+ <details id="gone" hidden><summary id="goneN"></summary><div id="goneL"></div></details></div>
+</section>
+<section class="card"><h2>Other phones with your details</h2><div id="others" style="display:grid;gap:12px"></div></section>
+<section class="card"><h2 id="fh"></h2><p id="ft"></p><p class="err" id="e3" role="alert" hidden></p><div class="row"><button class="done" type="button" id="finish">Final submit</button><button type="button" id="reopen">Open my day again</button></div></section>
+</div>
+</main>
+<dialog id="ed"><form id="edF" novalidate><h2>Change a count</h2><p><strong id="edN"></strong><br><span class="hint" id="edC"></span></p>
+ <div class="two"><div><label for="rack">Rack number</label><input id="rack" autocomplete="off"></div><div><label for="bin">Bin number</label><input id="bin" autocomplete="off"></div></div>
+ <div><label for="clue">Location clue</label><input id="clue" autocomplete="off"></div>
+ <div id="un" style="display:grid;gap:14px"><div><label for="name">Describe the item</label><input id="name" autocomplete="off"></div><div class="two"><div><label for="code">Code on the label</label><input id="code" autocomplete="off"></div><div><label for="uom">UOM</label><input id="uom" autocomplete="off"></div></div></div>
+ <div class="two"><div><label for="qty">Physical quantity <span class="must" aria-hidden="true">*</span></label><input id="qty" aria-required="true" inputmode="decimal" autocomplete="off"></div><div><label for="dmg">Of these, damaged</label><input id="dmg" inputmode="decimal" autocomplete="off" placeholder="0"></div></div>
+ <div><label for="rem">Remarks</label><input id="rem" autocomplete="off"></div>
+ <p class="hint" id="edH">Is it the wrong item? Delete this count and count the right item in the counting form.</p>
+ <p class="err" id="e2" role="alert" hidden></p><div class="row"><button class="main" id="edS">Save change</button><button type="button" id="edX">Go back</button></div></form></dialog>
+<dialog id="dlg"><div><h2 id="dh"></h2><p id="dt"></p><p id="dw" class="hint"></p><div class="row"><button class="done" type="button" id="dy"></button><button type="button" id="dn">Go back</button></div></div></dialog>
+
+<script>{
+// My day: a person sees, corrects and deletes his own counts here. Nothing of it stays on this device after the page is closed.
+const HOME="https://script.google.com/macros/s/AKfycbxTzLNxVwb8h8q01HC2YV1TnpjtA-ftzs9JDLNa-wf6UuXnmNsg7GmqfNchGukwlRSYxg/exec";
+const $=i=>document.getElementById(i),on=(i,e,f)=>$(i).addEventListener(e,f),esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';'),low=t=>String(t).trim().toLowerCase();
+const show=(i,yes)=>{$(i).hidden=!yes;if(i==='day')$(i).style.display=yes?'grid':'none'},say=(i,t)=>{$(i).textContent=t||'';show(i,!!t)};
+const fmt=n=>n.toLocaleString('en-US',{maximumFractionDigits:3}),many=(n,a)=>fmt(n)+' '+a+(n===1?'':'s'),num=t=>{t=String(t).replace(/,/g,'').trim();return/^\d+(\.\d{1,3})?$/.test(t)?+t:NaN};
+const call=(name,arg)=>new Promise((ok,no)=>{const late=setTimeout(()=>no(new Error('No answer')),70000);fetch(HOME,{method:'POST',credentials:'omit',referrerPolicy:'no-referrer',body:JSON.stringify([name,arg===undefined?null:arg])}).then(r=>r.text()).then(t=>{const a=JSON.parse(t);if(a.error)throw new Error(a.error);clearTimeout(late);ok(a.ok)}).catch(e=>{clearTimeout(late);no(e)})});
+// All days and times are in Bangladesh time, like in the sheet.
+const dayKey=at=>new Date(new Date(at||Date.now()).getTime()+216e5).toISOString().slice(0,10),dayText=k=>new Date(k+'T00:00:00Z').toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'long',year:'numeric',timeZone:'UTC'}),clock=at=>new Date(at).toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit',timeZone:'Asia/Dhaka'}),stamp=()=>new Date().toLocaleDateString('en-GB',{day:'2-digit',month:'short',timeZone:'Asia/Dhaka'}).replace(' ','-')+' '+clock(Date.now());
+const WHOLE=/^(pieces?|pcs|pair|pai|set|packet|pkt|pack|box|bag|rolls?|rol|nos|ea|unt)$/i,NONAME='No name written',COLOUR={'Available':'a','Not available':'n','Check':'c'},wide=matchMedia('(min-width:900px)');
+let ZONE=new URLSearchParams(location.search).get('zone')||'',me=null,day=dayKey(),D=null,org='',shown=100,view='you',busy=false,edit=null,ask=null;
+// ---- 1. You
+const birthOf=t=>{const m=/^(\d\d)(\d\d)(\d{4})$/.exec(t),d=m&&new Date(Date.UTC(+m[3],m[2]-1,+m[1]));return d&&d.getUTCDate()===+m[1]&&d.getUTCMonth()===m[2]-1&&+m[3]>=1940&&+m[3]<=new Date().getFullYear()-14?d.toLocaleDateString('en-GB',{day:'numeric',month:'long',year:'numeric',timeZone:'UTC'}):''};
+const birthMark=async t=>[...new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode('annual count|'+t)))].map(x=>x.toString(16).padStart(2,'0')).join('').slice(0,16);
+const birthHint=()=>{const e=$('pbirth'),v=e.value.replace(/\D/g,'').slice(0,8),t=birthOf(v);if(v!==e.value)e.value=v;$('birthT').textContent=t?`This is ${t}.`:v.length===8?'This is not a real date. Write day, month, year. For example 27082001.':'8 numbers: day, month, year. No / - or . signs. For example 27082001 is 27 August 2001.'};
+function go(v){view=v;if(v==='day'&&!me)view='you';show('you',view==='you');show('day',view==='day');document.querySelectorAll('#nav button').forEach(b=>{b.disabled=b.dataset.go==='day'&&!me;b.dataset.go===view?b.setAttribute('aria-current','step'):b.removeAttribute('aria-current')});scrollTo(0,0)}
+on('nav','click',e=>{const b=e.target.closest('button');if(b&&!b.disabled)go(b.dataset.go)});
+on('you','input',()=>{birthHint();say('e0')});
+on('you','submit',async e=>{e.preventDefault();if(busy)return;const v=i=>$(i).value.trim(),mobile=v('pmob').replace(/[\s-]/g,'').replace(/^\+?880/,'0');
+ const bad=[['pid',/^[a-z0-9-]{3,}$/i.test(v('pid')),'Write your Staff ID.'],['pname',v('pname').length>2,'Write your name.'],['pmob',/^01[3-9]\d{8}$/.test(mobile),'Write an 11-digit mobile number that starts with 01.'],['pbirth',!!birthOf(v('pbirth')),'Write your birthday code with 8 numbers: day, month, year. For example 27082001.']].find(x=>!x[1]);if(bad){say('e0',bad[2]);$(bad[0]).focus();return}
+ say('e0');busy=true;$('open').disabled=true;$('open').textContent='Checking your details…';
+ const w={staff:v('pid'),name:v('pname'),mobile,phone:local().code,b:await birthMark(v('pbirth'))};let a=null;day=dayKey();
+ try{a=await get(w)}catch(x){}busy=false;$('open').disabled=false;$('open').textContent='Open my day';
+ if(!a){say('e0','There was no answer. Check the internet and try again.');return}
+ if(a.problem){say('e0',a.problem);return}
+ me=w;$('pbirth').value='';birthHint();org='';take(a);go('day')});
+// ---- 2. My day
+const get=async(w,since)=>JSON.parse(await call('openDay',JSON.stringify({...w,zone:ZONE,day,since})));
+function take(a,add){const L=add&&D?D.lines:{};a.lines.forEach(l=>{if(!L[l.id]||l.v>=L[l.id].v)L[l.id]=l});D={...a,lines:L};show('strip',!!a.test);draw()}
+async function look(fresh){if(busy)return;busy=true;$('look').disabled=true;$('look').textContent='Looking…';const k=day,since=fresh||!D?0:D.next;let a=null;try{a=await get(me,since)}catch(x){}
+ busy=false;$('look').disabled=false;$('look').textContent='Look again';say('msg');if(!a||a.problem){say('msg',a?a.problem:'There was no answer. Check the internet and press “Look again”.');draw();return}
+ if(since&&a.next<since)return look(true);if(k===day)take(a,!fresh)}
+const phoneName=c=>{const i=D.phones.findIndex(p=>p.phone===c),m=(D.phones[i]||{}).model;return!m?'phone '+(i+1):D.phones.filter(p=>p.model===m).length>1?m+' '+(D.phones.slice(0,i+1).filter(p=>p.model===m).length):m};
+const linesOf=()=>D?Object.values(D.lines).sort((a,b)=>a.at<b.at?1:-1):[],spot=l=>[l.rack&&'rack '+l.rack,l.bin&&'bin '+l.bin,l.clue].filter(Boolean).join(', '),place=l=>['Building '+l.building,l.floor&&'floor '+l.floor,spot(l)].filter(Boolean).join(', '),phoneOf=l=>l.id.split('-')[0];
+const code=l=>l.un?'Not in the list'+(l.code?', label code '+esc(l.code):''):esc(l.code),st=l=>`<span class="tag ${COLOUR[l.status]||'s'}">${esc(l.status)}</span>`,free=l=>!D.finish&&!D.shut.includes(l.orgCode),acts=l=>free(l)?`<button class="small" type="button" data-e="${esc(l.id)}">Edit</button> <button class="small" type="button" data-d="${esc(l.id)}">Delete</button>`:'';
+const extra=l=>`<p class="hint">${clock(l.at)}${D.phones.length>1?', '+esc(phoneName(phoneOf(l))):''}</p>`+(l.rem?`<p class="hint">${esc(l.rem)}</p>`:'')+(l.log?`<p class="hint">${esc(l.log)}</p>`:''),orgName=l=>l.orgCode===l.org?l.org:`${l.orgCode}, ${l.org}`;
+const cards=L=>L.map(l=>`<div class="line"><div><p><strong>${esc(l.name)}</strong></p><p class="hint">${code(l)}. ORG ${esc(l.orgCode)}. ${esc(place(l))}.</p>${extra(l)}</div><div><b class="q">${fmt(l.qty)}</b><p class="hint" style="text-align:end">${esc(l.uom)}${l.dmg?`<br>${fmt(l.dmg)} damaged`:''}</p></div><div class="acts row between"><span>${st(l)}</span><span class="row">${acts(l)}</span></div></div>`).join('');
+const grid=L=>`<table><thead><tr><th>Item</th><th>ORG</th><th>Place</th><th class="q">Quantity</th><th>Status</th><th></th></tr></thead><tbody>${L.map(l=>`<tr><td><strong>${esc(l.name)}</strong><p class="hint">${code(l)}</p>${extra(l)}</td><td>${esc(l.orgCode)}</td><td>${esc(place(l))}</td><td class="q"><b>${fmt(l.qty)}</b><p class="hint">${esc(l.uom)}${l.dmg?`<br>${fmt(l.dmg)} damaged`:''}</p></td><td>${st(l)}</td><td>${acts(l)}</td></tr>`).join('')}</tbody></table>`;
+function draw(){
+ if(!me)return;const A=linesOf(),L=A.filter(l=>!l.del),G=A.filter(l=>l.del),O=[...new Map(L.map(l=>[l.orgCode,l])).values()].sort((a,b)=>a.orgCode<b.orgCode?-1:1),t=low($('flt').value);if(org&&!O.some(l=>l.orgCode===org))org='';
+ $('who').textContent=`${D?D.zone:ZONE} zone. ${me.name}, ${me.staff}`;const today=dayKey(),before=dayKey(Date.now()-864e5);
+ $('days').innerHTML=[[today,'Today'],[before,'Yesterday']].map(([k,w])=>`<button class="small" type="button" data-day="${k}" aria-pressed="${k===day}">${w}</button>`).join('')+`<label for="other" class="hint" style="margin:0">Another day</label><input type="date" id="other" max="${today}" value="${day===today||day===before?'':day}">`;
+ show('mine',!!D);if(!D){$('sum').textContent='';$('phones').textContent='';$('others').innerHTML='';return}
+ $('sum').innerHTML=`${esc(dayText(day))}: ${L.length?`<strong>${many(L.length,'count')}</strong> in ${many(O.length,'ORG')}`:'no counts'}.`;
+ $('phones').textContent=D.phones.length>1?`You counted with ${D.phones.length} phones: ${D.phones.map(p=>phoneName(p.phone)).join(', ')}.`:'';
+ const gone=D.phones.filter(p=>p.gone);say('shut',gone.length?`The team leader removed the counts of your ${gone.length===D.phones.length?'phone':gone.map(p=>phoneName(p.phone)).join(', ')}. Ask your team leader about it.`:D.shut.length?`Counting is closed for ORG ${D.shut.join(', ')}. Those counts cannot be changed now.`:'');
+ $('orgs').innerHTML=O.length>1?[['','All ORGs',L.length],...O.map(l=>[l.orgCode,orgName(l),L.filter(x=>x.orgCode===l.orgCode).length])].map(([k,w,n])=>`<button class="small" type="button" data-org="${esc(k)}" aria-pressed="${org===k}">${esc(w)}: ${fmt(n)}</button>`).join(''):O.length?`<p class="hint">ORG ${esc(orgName(O[0]))}</p>`:'';
+ const F=L.filter(l=>(!org||l.orgCode===org)&&(!t||low([l.name,l.code,l.rack,l.bin,l.clue,l.building,l.rem].join(' ')).includes(t)));
+ $('lines').innerHTML=F.length?(wide.matches?grid:cards)(F.slice(0,shown)):`<p>${L.length?'No count matches.':'You have no counts on this day in this zone.'}</p>`;show('more',F.length>shown);
+ show('gone',G.length);$('goneN').textContent=many(G.length,'deleted count');$('goneL').innerHTML=G.map(l=>`<div class="row between"><span>${esc(l.name)}, ${fmt(l.qty)} ${esc(l.uom)}, ORG ${esc(l.orgCode)}</span>${free(l)?`<button class="small" type="button" data-r="${esc(l.id)}">Put back</button>`:''}</div>`).join('');
+ // Other phones: the same Staff ID or mobile number is serious. The same name alone can be another person.
+ const X=[...D.others].sort((a,b)=>(a.same.join()==='name')-(b.same.join()==='name')),and=a=>a.length<2?a.join(''):a.slice(0,-1).join(', ')+' and '+a[a.length-1],time=o=>`${dayText(dayKey(o.first)).split(' ').slice(1,3).join(' ')}, ${clock(o.first)}${o.last>o.first?' to '+(dayKey(o.first)===dayKey(o.last)?'':dayText(dayKey(o.last)).split(' ').slice(1,3).join(' ')+', ')+clock(o.last):''}`;
+ $('others').innerHTML=(X.length?'<p>These phones use something of yours, but not your birthday code. Is one of them yours? Then open the counting form there and correct your birthday code. If not, show this to your team leader. Only the team leader can remove those counts.</p>':'<p><span class="tag a">Good</span> No other phone uses your Staff ID, mobile number or name with another birthday code.</p>')+X.map(o=>{const only=o.same.join()==='name';return`<div class="box${only||o.stop?'':' bc'}"><div class="row between"><strong>${o.model?esc(o.model):'Another phone'}</strong><span class="tag ${o.gone||only||o.stop?'s':'c'}">${o.gone?'Removed':o.stop?'Stopped':only?'Same name only':'Check'}</span></div>${o.stop?`<p>It tried to use your ${esc(o.same[0])} with another birthday code. It was stopped and could not count.</p><p class="hint">${esc(time(o))}</p></div>`:`<p>The same ${and(o.same)}${only?`, but another Staff ID (${esc(o.staff)}). This can be another person`:o.same.includes('Staff ID')?'':`, with the Staff ID ${esc(o.staff)}`}. Birthday code: ${o.birth==='Missing'?'not written':'different'}.</p><p class="hint">Counted ${esc(time(o))}, ORG ${esc(o.orgs.join(', '))}. For the team leader: ${esc(o.phone)}.</p></div>`}`}).join('');
+ const left=unsent(),done=!!D.finish;$('fh').textContent=done?'Your day is finished':'Finish your day';$('ft').textContent=done?`Final submit at ${clock(D.finish)}. Nothing can be changed until you open it again.`:left?`${many(left,'count')} on this phone ${left===1?'is':'are'} not sent yet. Open the counting form and wait until everything is sent. Then press “Look again”.`:'Check your counts first. Then press Final submit. You can open your day again if you forgot something.';show('finish',!done);show('reopen',done);$('finish').disabled=!L.length||!!left}
+// On the phone that counted: are there counts that are not sent yet?
+const local=()=>{try{const m=/^([A-Z0-9]{8})-\d+(?:-(.+))?$/.exec(localStorage.getItem('annual-count-phone')||''),s=JSON.parse(localStorage.getItem('annual-count-13')||'null');return{code:m?m[1]:'',S:s}}catch(e){return{code:'',S:null}}};
+function unsent(){const{code,S}=local();return S&&D.phones.some(p=>p.phone===code)?(S.lines||[]).filter(l=>!l.sent&&!l.bad&&!l.shut&&low(l.staff)===low(me.staff)&&dayKey(l.at)===day).length:0}
+// Every change goes to the Inbox of the zone, like a count from the form. The number of a change is its time, so the last change always wins.
+let fillLater=0;async function save(l,change,word){
+ const x={...l,...change,v:Math.max(l.v+1,Math.floor(Date.now()/1000)),log:[l.log,`${word} in My day at ${stamp()}`].filter(Boolean).join('. ').slice(-900)};let a=null;
+ try{a=await call('receiveCounts',JSON.stringify({group:phoneOf(l)+'.day'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),b:me.b,lines:[x]}))}catch(e){return'It was not saved. Check the internet and try again.'}
+ if(a.refused.length)return a.refused[0].why;if(a.closed.length){D.shut=[...new Set([...D.shut,l.orgCode])];return`Counting is closed for ORG ${l.orgCode}. Nothing can be changed there now.`}
+ D.lines[l.id]=x;clearTimeout(fillLater);fillLater=setTimeout(()=>call('fillSheets',false).catch(()=>{}),a.fill?500:26000);return''}
+let msgEnd=0;const tell=t=>{say('msg',t);clearTimeout(msgEnd);msgEnd=setTimeout(()=>say('msg'),6000)};
+const find=e=>{const b=e.target.closest('button');return b?[b,D.lines[b.dataset.e||b.dataset.d||b.dataset.r]]:[]};
+on('lines','click',e=>{const[b,l]=find(e);if(!l)return;if(b.dataset.d){dialog('Delete this count?',`${l.name}\n${fmt(l.qty)} ${l.uom}, ORG ${l.orgCode}. ${place(l)}.`,'You can put it back later.','Yes, delete',async()=>{b.disabled=true;const p=await save(l,{del:true},'Deleted');draw();tell(p||'Deleted. The sheet shows it in about 2 minutes.')});return}
+ edit=l;$('edN').textContent=l.name;$('edC').textContent=`${l.un?'Not in the list':'Item code '+l.code}. ORG ${orgName(l)}. Building ${l.building}${l.floor?', floor '+l.floor:''}.`;show('un',l.un);$('un').style.display=l.un?'grid':'none';show('edH',!l.un);
+ for(const i of['rack','bin','clue','code','uom','rem'])$(i).value=l[i];$('name').value=l.name.startsWith(NONAME)?'':l.name;$('qty').value=l.qty;$('dmg').value=l.dmg||'';say('e2');$('ed').showModal();$('qty').focus();$('qty').select()});
+on('goneL','click',async e=>{const[b,l]=find(e);if(!l)return;b.disabled=true;const p=await save(l,{del:false},'Put back');draw();tell(p||'Put back. The sheet shows it in about 2 minutes.')});
+on('edX','click',()=>$('ed').close());on('edF','input',()=>say('e2'));
+on('edF','submit',async e=>{e.preventDefault();if(busy)return;const l=edit,v=i=>$(i).value.trim(),u=l.un?v('uom'):l.uom,qty=num(v('qty')),dmg=v('dmg')?num(v('dmg')):0,whole=WHOLE.test(u);
+ const bad=isNaN(qty)?['qty','Write the physical quantity as a number.']:whole&&qty%1?['qty',`This item is counted in whole numbers (${u}).`]:isNaN(dmg)?['dmg','Write the damaged quantity as a number.']:whole&&dmg%1?['dmg','The damaged quantity must be a whole number.']:dmg>qty?['dmg','The damaged quantity cannot be more than the physical quantity.']:null;if(bad){say('e2',bad[1]);$(bad[0]).focus();return}
+ const n={rack:v('rack'),bin:v('bin'),clue:v('clue'),qty,dmg,rem:v('rem')};if(l.un)Object.assign(n,{code:v('code'),uom:u,name:v('name')||(l.name.startsWith(NONAME)?l.name:NONAME)});
+ const ch=[];if(n.name!==undefined&&(n.name!==l.name||n.code!==l.code))ch.push('item');if(qty!==l.qty)ch.push(`quantity ${fmt(l.qty)} to ${fmt(qty)}`);if(dmg!==l.dmg)ch.push(`damaged ${fmt(l.dmg)} to ${fmt(dmg)}`);if(n.uom!==undefined&&n.uom!==l.uom)ch.push('UOM');if(spot({...l,...n})!==spot(l))ch.push('place');if(n.rem!==l.rem)ch.push('remarks');if(!ch.length){$('ed').close();return}
+ busy=true;$('edS').disabled=true;$('edS').textContent='Saving…';const p=await save(l,n,'Changed ('+ch.join('; ')+')');busy=false;$('edS').disabled=false;$('edS').textContent='Save change';if(p){say('e2',p);draw();return}$('ed').close();draw();tell('Saved. The sheet shows it in about 2 minutes.')});
+on('orgs','click',e=>{const b=e.target.closest('button');if(b){org=b.dataset.org;shown=100;draw()}});on('flt','input',()=>{shown=100;draw()});on('more','click',()=>{shown+=100;draw()});
+const otherDay=k=>{if(busy||!k||k===day||k>dayKey())return;day=k;D=null;org='';draw();look(true)};on('days','click',e=>{const b=e.target.closest('button');if(b)otherDay(b.dataset.day)});on('days','change',e=>{if(e.target.id==='other')otherDay(e.target.value)});
+on('look','click',()=>look(false));
+function dialog(h,t,w,y,f){$('dh').textContent=h;$('dt').textContent=t;$('dw').textContent=w;$('dy').textContent=y;ask=f;$('dlg').showModal()}
+on('dn','click',()=>$('dlg').close());on('dy','click',()=>{$('dlg').close();ask&&ask()});
+async function note(t){const n=linesOf().filter(l=>!l.del).length;busy=true;$('finish').disabled=$('reopen').disabled=true;say('e3');let a=null;try{a=JSON.parse(await call('sendNote',JSON.stringify({t,zone:ZONE,staff:me.staff,phones:D.phones.map(p=>p.phone),b:me.b,day,n})))}catch(e){}busy=false;$('reopen').disabled=false;if(a)D.finish=t==='finish'?a.at:0;draw();if(!a)say('e3','It was not saved. Check the internet and try again.')}
+on('finish','click',()=>{const L=linesOf().filter(l=>!l.del);dialog('Final submit?',`${dayText(day)}.\n${many(L.length,'count')} in ORG ${[...new Set(L.map(l=>l.orgCode))].sort().join(', ')}.`,'After this, nothing can be changed here until you open your day again.','Yes, final submit',()=>note('finish'))});on('reopen','click',()=>note('open'));
+wide.addEventListener('change',draw);
+// ---- Start
+(async()=>{
+ birthHint();
+ if(!ZONE){show('wait',true);let Z=null;try{Z=JSON.parse(await call('dayZones'))}catch(e){}if(Z&&Z.length===1){ZONE=Z[0];show('wait',false)}else{$('waitText').textContent=Z?'Choose your zone':'There was no answer';$('waitWhy').textContent=Z?'':'Check the internet and open this page again.';(Z||[]).forEach(z=>{const b=document.createElement('button');b.type='button';b.className='main';b.textContent=z;b.onclick=()=>{location.search='?zone='+encodeURIComponent(z)};$('wait').append(b)});return}}
+ $('who').textContent=ZONE+' zone. Check your own counts';
+ go('you')})();
+}</script></body></html>

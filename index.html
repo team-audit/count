@@ -47,9 +47,10 @@ fieldset{border:0;margin:0;padding:0}.pick{display:grid;grid-template-columns:1f
  <p class="hint"><span class="must">*</span> You must fill this in.</p>
  <div><label for="pid">Staff ID <span class="must" aria-hidden="true">*</span></label><input id="pid" aria-required="true" autocomplete="off" enterkeyhint="next"></div>
  <div><label for="pname">Your name <span class="must" aria-hidden="true">*</span></label><input id="pname" aria-required="true" autocomplete="off" enterkeyhint="next"></div>
- <div><label for="pmob">Mobile number <span class="must" aria-hidden="true">*</span></label><input id="pmob" aria-required="true" type="tel" inputmode="tel" autocomplete="off" placeholder="01XXXXXXXXX" enterkeyhint="go"></div>
+ <div><label for="pmob">Mobile number <span class="must" aria-hidden="true">*</span></label><input id="pmob" aria-required="true" type="tel" inputmode="tel" autocomplete="off" placeholder="01XXXXXXXXX" enterkeyhint="next"></div>
+ <div><label for="pbirth">Birthday code <span class="must" aria-hidden="true">*</span></label><input id="pbirth" aria-required="true" inputmode="numeric" autocomplete="off" aria-describedby="birthT" enterkeyhint="go"><p class="hint" id="birthT" role="status"></p></div>
  <p class="err" id="e0" role="alert" hidden></p><button class="main">Next</button>
- <p class="hint">You write this once. This phone or laptop remembers it.</p><p class="hint" id="phone"></p><button class="small" type="button" id="out" hidden>Another person must use this phone</button>
+ <p class="hint">You write this once. This phone or laptop remembers it.</p><p class="hint" id="phone" hidden></p><button class="small" type="button" id="out" hidden>Another person must use this phone</button>
 </form>
 <form id="place" class="card one" novalidate hidden>
  <h2>Where are you counting?</h2>
@@ -133,6 +134,7 @@ const say=(i,t)=>{$(i).textContent=t||'';show(i,!!t)};
 const num=t=>{t=String(t).replace(/,/g,'').trim();return /^\d+(\.\d{1,3})?$/.test(t)?+t:NaN};
 const fmt=n=>n.toLocaleString('en-US',{maximumFractionDigits:3}),many=(n,a)=>n+' '+a+(n===1?'':'s');
 const dayOf=at=>{const p=new Date(at||Date.now()).toLocaleDateString('en-GB',{weekday:'short',day:'2-digit',month:'short',year:'2-digit'}).replace(',','').split(' ');return `${p[0]} ${p[1]}-${p[2].slice(0,3)}-${p[3]}`},clock=()=>new Date().toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'}),low=t=>String(t).trim().toLowerCase(),stamp=()=>dayOf().slice(4,10)+' '+clock(),when=l=>dayOf(l.at)===dayOf()?l.time:dayOf(l.at).slice(4,10)+' '+l.time;
+const up=v=>Math.max(v+1,Math.floor(Date.now()/1000));      // The number of a change is its time, so the last change always wins.
 const uid=()=>S.me?S.me.id:'',mine=()=>S.lines.filter(l=>!l.sub&&!l.del&&l.staff===uid()),dead=()=>S.lines.filter(l=>!l.sub&&l.del&&l.staff===uid());
 const key=l=>l.un?'new '+low(l.name):l.code,total=L=>{const n=new Set(L.map(key)).size;return L.length?`${many(L.length,'line')}, ${n===1?'1 item':n+' different items'}`:'No items yet'};
 // The item status, like in the depot: a, in the stock of the ORG. n, in the item list but not in this stock. c, not in the item list. s, this ORG has no book stock yet.
@@ -181,10 +183,10 @@ const shutPlace=t=>{const x=LINES.some(l=>low(l[0])===low(t))?null:SHUT.find(x=>
 const wrong=id=>{const t=$(id).value.trim();return shutHere(id,t)?shutHere(id,t):!t?`Write or choose the ${BOX[id].name}.`:inList(id,t)||isOwn(id,t)||(id==='org'&&isOwn('orgCode',$('orgCode').value.trim()))||(id==='orgCode'&&isOwn('org',$('org').value.trim()))?'':id==='orgCode'&&noCode(t)?'Choose the ORG name too. It says which ORG this is.':`“${t}” is not in the list. Choose one, or press the blue line under the box to keep what you wrote.`};
 
 function draw(){
- if(!ready)return;const u=!!S.me;if(!u)S.view='you';else if(S.view==='count'&&!W.s)S.view='place';else if(S.view==='count'&&!W.edit&&(W.s.zone||'')!==ZONE){S.view='review';say('msg',`These counts are from ${W.s.zone?'the '+W.s.zone+' zone':'another link'}. Submit them first. Then you can count here.`)}
+ if(!ready)return;const u=!!S.me&&!!S.me.b;if(!u){S.view='you';if(S.me)say('msg',S.why?S.why+' Your counts are safe on this phone.':'New: write your birthday code one time. Then you can go on. Your counts are safe.')}else if(S.view==='count'&&!W.s)S.view='place';else if(S.view==='count'&&!W.edit&&(W.s.zone||'')!==ZONE){S.view='review';say('msg',`These counts are from ${W.s.zone?'the '+W.s.zone+' zone':'another link'}. Submit them first. Then you can count here.`)}
  
  ['you','place','count','review'].forEach(v=>show(v,S.view===v));document.body.classList.toggle('counting',S.view==='count');
- {const[c,,own]=phone();$('phone').textContent=`Code of this phone: ${c}.`+(own?` It counts for Staff ID ${own} only.`:'');show('out',!!own)}
+ {const own=phone()[2];say('phone',own?`This phone counts for Staff ID ${own} only.`:'');show('out',!!own);birthHint()}
  all('#nav button').forEach(b=>{const v=b.dataset.go;b.disabled=v!=='you'&&(!u||(v==='count'&&!W.s));S.view===v?b.setAttribute('aria-current','step'):b.removeAttribute('aria-current')});
  $('go1').textContent=mine().length?'Continue counting':'Start counting';
  if(W.s){const s=W.s;$('w1').textContent=s.factory;$('w2').textContent=`ORG ${s.org}, OU ${s.ou}. Building ${s.building}${s.floor?', floor '+s.floor:''}. ${dayOf()}`;note()}
@@ -206,9 +208,10 @@ const outside=async(name,arg)=>{const r=await fetch(HOME,{method:'POST',credenti
 const call=(name,arg)=>new Promise((ok,no)=>{const late=setTimeout(()=>no(new Error('No answer')),70000),end=f=>x=>{clearTimeout(late);f(x)};if(INSIDE)google.script.run.withSuccessHandler(end(ok)).withFailureHandler(end(no))[name](arg);else outside(name,arg).then(end(ok),end(no))});
 const parcel=l=>({id:l.id,v:l.v,at:l.at,staff:l.staff,person:l.person,mobile:l.mobile,factory:l.factory,ou:l.ou,org:l.org,orgCode:l.orgCode,zone:l.zone||'',building:l.building,floor:l.floor,rack:l.rack,bin:l.bin,clue:l.clue,code:l.code,name:l.name,uom:l.uom,status:WORD[l.st],un:!!l.un,qty:l.qty,dmg:l.dmg,parts:l.parts?l.parts.join(', '):'',rem:l.rem,log:(l.log||[]).slice(-8).join('. '),del:!!l.del,was:l.was});
 async function sendGroup(){
- if(busy||paused)return;const g=[];let size=0;for(const l of waiting()){const n=encodeURIComponent(JSON.stringify(parcel(l))).length;if(g.length>=40||size+n>38000)break;g.push(l);size+=n}
+ if(busy||paused||S.why)return;const g=[];let size=0;for(const l of waiting()){if(g.length&&l.staff!==g[0].staff)continue;const n=encodeURIComponent(JSON.stringify(parcel(l))).length;if(g.length>=40||size+n>38000)break;g.push(l);size+=n}
  if(!g.length||!navigator.onLine){nextAt=0;drawSync();return}busy=true;drawSync();
- try{const a=await call('receiveCounts',JSON.stringify({group:Date.now().toString(36)+Math.random().toString(36).slice(2,8),lines:g.map(parcel)}));
+ if(S.me&&S.tell&&S.tell<4){telling=0;await tell();if(S.why||(S.tell&&S.tell<4)){busy=false;nextAt=S.why?0:Date.now()+15000;drawSync();return}}      // After 3 times without an answer the counts go anyway. Staff Check still finds a wrong birthday code.
+ try{const a=await call('receiveCounts',JSON.stringify({group:phone()[0]+'.'+Date.now().toString(36)+Math.random().toString(36).slice(2,8),model:MODEL,b:g[0].staff===uid()?S.me.b:undefined,lines:g.map(parcel)}));
   for(const[id,v]of a.saved){const l=S.lines.find(l=>l.id===id);if(l&&l.v===v){l.sent=true;if(l.shut){l.shut=0;SHUT=SHUT.filter(x=>low(x[1])!==low(l.orgCode))}}}
   for(const[id,...p]of a.closed||[]){const l=S.lines.find(l=>l.id===id);if(l){l.shut=Date.now();if(!shutCode(p[1]))SHUT.push(p)}}      // Closed there: the count stays on this device, and it is tried again every 5 minutes.
   for(const b of a.refused){const l=S.lines.find(l=>l.id===b.id);if(l)l.bad=b.why}
@@ -321,27 +324,50 @@ function count(force){
  const at=l=>['building','floor','rack','bin','clue'].map(k=>low(l[k])).join('|')+'|'+key(l),same=mine().find(l=>l.id!==W.edit&&at(l)===at(r));
  if(same&&!force&&(!old||at(old)!==at(r))){$('twiceText').textContent=`Saved at ${when(same)}: ${`${fmt(same.qty)} ${same.uom}`.trim()}. Now: ${`${fmt(r.qty)} ${r.uom}`.trim()}.`;show('twice',true);$('twice').scrollIntoView({block:'center'});$('yesTwice').focus({preventScroll:true});return}
  if(old){const k=S.lines.indexOf(old),ch=[];if(key(old)!==key(r)||old.code!==r.code)ch.push(`item ${old.name} to ${r.name}`);if(old.qty!==r.qty||old.uom!==r.uom)ch.push(`quantity ${fmt(old.qty)}${old.uom!==r.uom?' '+old.uom:''} to ${fmt(r.qty)}${old.uom!==r.uom?' '+r.uom:''}`);if(old.dmg!==r.dmg)ch.push(`damaged ${fmt(old.dmg)} to ${fmt(r.dmg)}`);if(spot(old)!==spot(r))ch.push(`place ${spot(old)||'blank'} to ${spot(r)||'blank'}`);if(old.rem!==r.rem)ch.push('remarks');
-  if(ch.length||String(old.parts)!==String(r.parts)){W.undo.push({id:old.id,was:old});S.lines[k]={...r,id:old.id,time:old.time,at:old.at,v:old.v+1,sent:false,log:[...(old.log||[]),`Changed at ${stamp()}: ${ch.join('; ')||'parts'}`]}}}
+  if(ch.length||String(old.parts)!==String(r.parts)){W.undo.push({id:old.id,was:old});S.lines[k]={...r,id:old.id,time:old.time,at:old.at,v:up(old.v),sent:false,log:[...(old.log||[]),`Changed at ${stamp()}: ${ch.join('; ')||'parts'}`]}}}
  else{const id=nextId();S.lines.push({...r,id,time:clock(),at:new Date().toISOString(),v:1,sent:false,log:[]});W.undo.push({id})}
  clearItem(true);draw();ok(`${old?'Changed':'Counted'}: ${r.name}, ${fmt(r.qty)} ${r.uom}`);$('q').focus()}
 let okEnd=0;const ok=t=>{say('ok',t);clearTimeout(okEnd);okEnd=setTimeout(()=>say('ok',''),5000)};
 
 const on=(i,e,f)=>$(i).addEventListener(e,f);
+// The birthday code: 8 numbers, day month year. The form keeps only a scrambled text of it, never the birthday. The same birthday always gives the same text.
+const birthOf=t=>{const m=/^(\d\d)(\d\d)(\d{4})$/.exec(t),d=m&&new Date(Date.UTC(+m[3],m[2]-1,+m[1]));return d&&d.getUTCDate()===+m[1]&&d.getUTCMonth()===m[2]-1&&+m[3]>=1940&&+m[3]<=new Date().getFullYear()-14?d.toLocaleDateString('en-GB',{day:'numeric',month:'long',year:'numeric',timeZone:'UTC'}):''};
+const birthMark=async t=>[...new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode('annual count|'+t)))].map(x=>x.toString(16).padStart(2,'0')).join('').slice(0,16);
+function birthHint(){const e=$('pbirth'),v=e.value.replace(/\D/g,'').slice(0,8),t=birthOf(v),had=S.me&&S.me.b;if(v!==e.value)e.value=v;e.placeholder=had?'Saved':'DDMMYYYY';
+ $('birthT').textContent=t?`This is ${t}.`:v.length===8?'This is not a real date. Write day, month, year. For example 27082001.':had&&!v?'Saved. Write it only when you must correct it.':'8 numbers: day, month, year. No / - or . signs. For example 27082001 is 27 August 2001.'}
+// The door: the script looks if another phone uses this Staff ID or mobile number. With the same birthday code this phone gets in at once. With another one it is stopped.
+const knock=(me,was)=>!navigator.onLine?Promise.resolve(null):Promise.race([call('mayEnter',JSON.stringify({zone:ZONE,staff:me.id,mobile:me.mobile,phone:phone()[0],b:me.b,model:MODEL,was:was||undefined})).then(JSON.parse).catch(()=>null),new Promise(f=>setTimeout(f,20000,null))]);
+let atDoor=false;async function door(me,was){
+ if(atDoor)return;atDoor=true;const b=$('you').querySelector('.main');b.disabled=true;b.textContent='Checking…';const a=await knock(me,was);atDoor=false;b.disabled=false;b.textContent='Next';
+ if(a&&a.stop){say('e0',a.stop);$('e0').scrollIntoView({block:'center'});return}enter(me,was,!!a)}
+// No answer at the door, for example without internet: the person can start, and the form asks again before the first counts are sent.
+let telling=0;async function tell(){if(!S.tell||Date.now()<telling||!S.me||!S.me.b||!navigator.onLine)return;telling=Date.now()+30000;const who=S.me.b+S.me.id,a=await knock(S.me,S.was);if(!S.me||S.me.b+S.me.id!==who)return;
+ if(!a)S.tell++;else if(a.stop){S.tell=0;S.why=a.stop;S.me={...S.me,b:''};if(W.edit)clearItem(true);draw();scrollTo(0,0)}else{S.tell=0;S.was=''}keep()}
+// Counts that were changed outside this form come back to this phone, so both always show the same.
+let pulled=0;async function pull(){
+ if(!ready||paused||!navigator.onLine||W.edit||!S.lines.some(l=>l.sent)||Date.now()-pulled<30000)return;pulled=Date.now();
+ try{const a=JSON.parse(await call('getChanges',JSON.stringify({zone:ZONE,phone:phone()[0],from:S.from&&S.from[0]===ZONE?S.from[1]:0})));if(W.edit||paused)return;let n=0;
+  for(const x of a.lines){const k=S.lines.findIndex(l=>l.id===x.id),l=S.lines[k];if(!l||x.v<=l.v)continue;const o={...l,v:x.v,del:x.del,sent:true,bad:undefined,shut:0,log:x.log?[x.log]:[]};['rack','bin','clue','code','name','uom','un','qty','dmg','rem'].forEach(f=>o[f]=x[f]);o.st=stOf(o.orgCode,o.un,o.code);S.lines[k]=o;n++}
+  if(a.next)S.from=[ZONE,a.next];n?draw():keep()}catch(e){}}
+let MODEL='';(async()=>{const u=navigator.userAgent,n=navigator.userAgentData;let m='';try{if(n&&n.getHighEntropyValues)m=(await n.getHighEntropyValues(['model'])).model||''}catch(e){}
+ if(!m)m=(u.match(/Android [^;)]*; ([^;)]+?)(?: Build[^)]*)?\)/)||[])[1]||'';if(m.trim().length<2)m='';MODEL=(m||(/iPhone/.test(u)?'iPhone':/iPad/.test(u)||(APPLE&&/Macintosh/.test(u))?'iPad':/Android/.test(u)?'Android phone':/Windows/.test(u)?'Windows computer':/Macintosh/.test(u)?'Mac computer':'Computer')).trim().slice(0,40);if(ready)draw()})();
 
-function leave(){if(S.me)S.w[S.me.id]=W;S.me=null;S.d0={};W=work();kind='';$('flt').value='';clearItem(false)}
-on('you','input',()=>{F0.forEach(i=>S.d0[i]=$(i).value);say('e0');soon()});
-on('you','submit',e=>{e.preventDefault();const id=$('pid').value.trim(),name=$('pname').value.trim().replace(/\s+/g,' '),mobile=$('pmob').value.replace(/[\s-]/g,'').replace(/^\+?880/,'0');
- const bad=[['pid',/^[a-z0-9-]{3,}$/i.test(id),'Write your Staff ID. Use only letters and numbers.'],['pname',name.length>2,'Write your name.'],['pmob',/^01[3-9]\d{8}$/.test(mobile),'Write an 11-digit mobile number that starts with 01.']].find(x=>!x[1]);if(bad){say('e0',bad[2]);$(bad[0]).focus();return}
- say('e0');say('msg');const own=phone()[2],me={id,name,mobile};
- if(own&&own!==id){const n=S.lines.filter(l=>l.staff===own&&!l.del).length;dialog('Correct your Staff ID?',`One phone counts for one person only. ${n===1?'The count':`All ${n} counts`} of Staff ID ${own} on this phone ${n===1?'changes':'change'} to ${id}.`,'Do this only when your Staff ID was written wrong. Another person must use another phone.','Yes, it was wrong',()=>enter(me,own))}
- else if(!own&&!(S.me&&S.me.id===id))dialog('Is this right?',`Staff ID: ${id}\nName: ${name}\nMobile number: ${mobile}`,'This phone will count for this Staff ID only.','Yes, it is right',()=>enter(me));else enter(me)});
+function leave(){if(S.me)S.w[S.me.id]=W;S.me=null;S.d0={};S.tell=0;S.why='';$('pbirth').value='';W=work();kind='';$('flt').value='';clearItem(false)}
+on('you','input',()=>{F0.forEach(i=>S.d0[i]=$(i).value);birthHint();say('e0');soon()});
+on('you','submit',async e=>{e.preventDefault();const v=$('pbirth').value,had=S.me&&S.me.b,id=$('pid').value.trim(),name=$('pname').value.trim().replace(/\s+/g,' '),mobile=$('pmob').value.replace(/[\s-]/g,'').replace(/^\+?880/,'0');
+ const bad=[['pid',/^[a-z0-9-]{3,}$/i.test(id),'Write your Staff ID. Use only letters and numbers.'],['pname',name.length>2,'Write your name.'],['pmob',/^01[3-9]\d{8}$/.test(mobile),'Write an 11-digit mobile number that starts with 01.'],['pbirth',v?!!birthOf(v):!!had,'Write your birthday code with 8 numbers: day, month, year. For example 27082001.']].find(x=>!x[1]);if(bad){say('e0',bad[2]);$(bad[0]).focus();return}
+ say('e0');say('msg');const own=phone()[2],b=v?await birthMark(v):had,me={id,name,mobile,b},born=v?`\nBirthday: ${birthOf(v)}`:'';
+ if(own&&own!==id){const n=S.lines.filter(l=>l.staff===own&&!l.del).length;dialog('Correct your Staff ID?',`One phone counts for one person only. ${n===1?'The count':`All ${n} counts`} of Staff ID ${own} on this phone ${n===1?'changes':'change'} to ${id}.${born}`,'Do this only when your Staff ID was written wrong. Another person must use another phone.','Yes, it was wrong',()=>door(me,own))}
+ else if((!own&&!(S.me&&S.me.id===id))||(!had&&v))dialog('Is this right?',`Staff ID: ${id}\nName: ${name}\nMobile number: ${mobile}${born}`,'This phone will count for this Staff ID only.','Yes, it is right',()=>door(me));
+ else if(b!==had)dialog('Change your birthday code?',born.trim()+'.','Do this only when it was written wrong. Your team leader sees that it was changed.','Yes, change it',()=>door(me));else if(S.me&&S.me.mobile===mobile)enter(me);else door(me)});
 // was: the Staff ID that was written wrong. Every count of this phone gets the right one.
-function enter({id,name,mobile},was){
- if(was){if(S.me)S.w[S.me.id]=W;S.lines.forEach(l=>{if(l.staff===was&&!shutCode(l.orgCode))Object.assign(l,{staff:id,person:name,mobile,was:[l.was,was].filter(Boolean).join(','),v:l.v+1,sent:false,log:[...(l.log||[]),`Staff ID corrected from ${was} to ${id} at ${stamp()}`]})});
+function enter({id,name,mobile,b},was,checked){
+ $('pbirth').value='';S.why='';if(checked!==undefined){S.tell=checked?0:1;S.was=checked?'':was||''}
+ if(was){if(S.me)S.w[S.me.id]=W;S.lines.forEach(l=>{if(l.staff===was&&!shutCode(l.orgCode))Object.assign(l,{staff:id,person:name,mobile,was:[l.was,was].filter(Boolean).join(','),v:up(l.v),sent:false,log:[...(l.log||[]),`Staff ID corrected from ${was} to ${id} at ${stamp()}`]})});
   S.old.forEach(o=>{if(o.staff===was)o.staff=id});S.w[id]={...work(),...S.w[was],undo:[]};delete S.w[was];S.me=null;const[c,n]=phone();savePhone(c,n,id)}
  const same=S.me&&S.me.id===id;if(!same){if(S.me)S.w[S.me.id]=W;W={...work(),...S.w[id]};S.w[id]=W}
- S.me={id,name,mobile};S.d0={pid:id,pname:name,pmob:mobile};S.lines.forEach(l=>{if(l.staff===id&&!l.sub&&(l.person!==name||l.mobile!==mobile))Object.assign(l,{person:name,mobile,v:l.v+1,sent:false})});fill();go(W.s?'count':'place');W.s?next():$('fac').focus()}
-on('nav','click',e=>{const b=e.target.closest('button');if(b&&!b.disabled&&b.dataset.go!==S.view){if(W.edit)clearItem(true);say('msg');go(b.dataset.go)}});
+ S.me={id,name,mobile,b};S.d0={pid:id,pname:name,pmob:mobile};S.lines.forEach(l=>{if(l.staff===id&&!l.sub&&(l.person!==name||l.mobile!==mobile))Object.assign(l,{person:name,mobile,v:up(l.v),sent:false})});fill();go(W.s?'count':'place');W.s?next():$('fac').focus()}
+on('nav','click',e=>{const b=e.target.closest('button');if(b&&!b.disabled&&b.dataset.go!==S.view){if(W.edit)clearItem(true);say('msg');say('e0');go(b.dataset.go);if(b.dataset.go==='review')pull()}});
 for(const id in BOX){const e=$(id),L=$(id+'L');
  e.addEventListener('focus',()=>{e.select();list(id,!!e.value&&!inList(id,e.value)&&!isOwn(id,e.value));if(!wide.matches)setTimeout(()=>{if(open===id)e.parentNode.parentNode.scrollIntoView({block:'start'})},250)});
  e.addEventListener('click',()=>{if(open!==id)list(id,false)});
@@ -373,10 +399,10 @@ on('f2','input',e=>{F2.forEach(i=>W.d2[i]=$(i).value);const m=e.target.id.match(
 on('f2','submit',e=>{e.preventDefault();if(W.code)count(false)});
 on('yesTwice','click',()=>count(true));on('noTwice','click',()=>{clearItem(true);draw();$('q').focus()});on('cancel','click',()=>{clearItem(true);go('review')});
 const listClick=e=>{const b=e.target.closest('button');if(!b)return;const id=b.dataset.e||b.dataset.d||b.dataset.r,l=S.lines.find(x=>x.id===id);if(!l)return;
- if(b.dataset.d||b.dataset.r){if(W.edit)clearItem(true);W.undo.push({id,was:l});S.lines[S.lines.indexOf(l)]={...l,del:!!b.dataset.d,v:l.v+1,sent:false,log:[...(l.log||[]),`${b.dataset.d?'Deleted':'Put back'} at ${stamp()}`]};draw();return}
+ if(b.dataset.d||b.dataset.r){if(W.edit)clearItem(true);W.undo.push({id,was:l});S.lines[S.lines.indexOf(l)]={...l,del:!!b.dataset.d,v:up(l.v),sent:false,log:[...(l.log||[]),`${b.dataset.d?'Deleted':'Put back'} at ${stamp()}`]};draw();return}
  clearItem(true);W.edit=id;W.code=l.un?NEW:l.code;W.item=l.un?null:{c:l.code,n:l.name,u:l.uom,p:(l.parts||[]).length||1};W.parts=(l.parts||[]).map(String);W.d2={rack:l.rack,bin:l.bin,clue:l.clue,newName:l.un&&!l.name.startsWith(NONAME)?l.name:'',newCode:l.un?l.code:'',newUnit:l.un&&l.uom?(inList('newUnit',l.uom)||(S.units=[...(S.units||[]),l.uom]),l.uom):'',qty:l.parts?'':String(l.qty),dmg:l.dmg?String(l.dmg):'',rem:l.rem};fill();go('count',l.parts?'part0':'qty')};
 ['lines1','lines2','goneL'].forEach(i=>on(i,'click',listClick));
-['undo2','undo3'].forEach(i=>on(i,'click',()=>{const u=W.undo.pop();if(!u)return;const k=S.lines.findIndex(l=>l.id===u.id),l=S.lines[k],log=[...(l.log||[]),`Undone at ${stamp()}`];S.lines[k]=u.was?{...u.was,v:l.v+1,sent:false,log}:{...l,del:true,v:l.v+1,sent:false,log};draw()}));
+['undo2','undo3'].forEach(i=>on(i,'click',()=>{const u=W.undo.pop();if(!u)return;const k=S.lines.findIndex(l=>l.id===u.id),l=S.lines[k],log=[...(l.log||[]),`Undone at ${stamp()}`];S.lines[k]=u.was?{...u.was,v:up(l.v),sent:false,log}:{...l,del:true,v:up(l.v),sent:false,log};draw()}));
 on('flt','input',()=>{shown=100;drawList()});on('more2','click',()=>{shown+=100;drawList()});on('chips','click',e=>{const b=e.target.closest('button');if(b){kind=b.dataset.k;drawList()}});
 function dialog(h,t,w,y,f,chips=''){$('dh').textContent=h;$('dt').textContent=t;$('ds').innerHTML=chips;$('dw').textContent=w;$('dy').textContent=y;ask=f;$('dlg').showModal()}
 on('dn','click',()=>$('dlg').close());on('dy','click',()=>{$('dlg').close();ask&&ask()});
@@ -384,13 +410,13 @@ on('submit','click',()=>{const L=mine(),c=L.filter(l=>l.un).length;dialog('Submi
  S.old.push({staff:S.me.id,name:W.s.factory+', ORG '+W.s.org,text:`${many(L.length,'line')}. Submitted at ${stamp()}`});S.lines.forEach(l=>{if(l.staff===S.me.id)l.sub=true});W.undo=[];W.d1={};W.s=null;clearItem(false);setTimeout(sendGroup,Math.random()*1500);say('msg',`Submitted ${many(L.length,'line')}. ${navigator.onLine?'':'They will be sent when the internet works. '}You can start the next place.`);go('place','fac')},
  kinds(L).map(s=>`<span class="tag ${s}">${WORD[s]}: ${L.filter(l=>l.st===s).length}</span>`).join(''))});
 // Another person can use this phone only when the team leader chose "Allow another person" in Staff Check. The phone keeps its code and its running number.
-on('out','click',()=>{const[c,n,own]=phone();dialog('Another person?',`One phone counts for one person only. Your team leader can allow another person. In the counting sheet, open the tab Staff Check, find the phone code ${c} and choose “Allow another person”.`,'A phone appears there about 5 minutes after its first count.','The team leader allowed it',async()=>{
+on('out','click',()=>{const[c,n,own]=phone();dialog('Another person?',`One phone counts for one person only. Your team leader can allow another person. In the counting sheet, open the tab Staff Check, find the Staff ID ${own} and choose “Allow another person”.`,'It appears there about 5 minutes after the first count.','The team leader allowed it',async()=>{
  say('msg');if(S.lines.some(l=>!l.sent&&!l.bad&&!l.shut)){say('e0','Some counts of this phone are not sent yet. Wait until they are sent, then try again.');return}
  say('e0');say('msg','One moment…');let yes=null;try{yes=await call('mayChangePerson',ZONE+'|'+c+'|'+own)}catch(e){}say('msg');
  if(yes!==true){say('e0',yes===false?'The team leader has not allowed it yet.':'There was no answer. Check the internet and try again.');return}
  S.lines.forEach(l=>{if(S.me&&l.staff===S.me.id)l.sub=true});leave();savePhone(c,n);say('msg','Another person can use this phone now. Write the details of that person here.');fill();go('you','pid')})});
 wide.addEventListener('change',draw);
-let today=dayOf();setInterval(()=>{if(!ready||paused)return;if(dayOf()!==today){today=dayOf();draw();$('cdate').value=today}const w=waiting().length;if(!w){if(!busy)nextAt=0}else if(!nextAt)nextAt=Date.now()+every()*(.85+Math.random()*.3);else if(navigator.onLine&&Date.now()>=nextAt&&!busy)sendGroup();drawSync()},1000);
+let today=dayOf();setInterval(()=>{if(!ready||paused)return;if(dayOf()!==today){today=dayOf();draw();$('cdate').value=today}const w=waiting().length;if(!w){if(!busy)nextAt=0}else if(!nextAt)nextAt=Date.now()+every()*(.85+Math.random()*.3);else if(navigator.onLine&&Date.now()>=nextAt&&!busy)sendGroup();if(!w)tell();drawSync()},1000);
 // A phone stops this page when someone opens another app or locks the screen. So send what is waiting at once, and look again when they come back.
 document.addEventListener('visibilitychange',()=>{if(!ready||paused)return;if(document.hidden){if(slow){clearTimeout(slow);slow=0;keep()}if(waiting().length&&!busy){sendGroup();if(navigator.onLine)fillNow(true,3)}}else if(waiting().length&&!busy)nextAt=Date.now()+Math.random()*1500});
 addEventListener('online',()=>{if($('q').value.trim())hits();if(waiting().length)nextAt=Date.now()+1000+Math.random()*9000});
@@ -402,11 +428,11 @@ function load(){let o=null;try{o=JSON.parse(localStorage.getItem(KEY))}catch(e){
  if(S.me){W={...work(),...S.w[S.me.id]};['fac','ou','org'].forEach(k=>{if(W.d1[k]==='*'){W.d1[k]=W.d1[k+'Name']||'';W.d1.own={...(W.d1.own||{}),[k]:W.d1[k]}}});S.w[S.me.id]=W;const l=W.s&&LINES.find(l=>l[3]===W.s.orgCode&&l[2]===W.s.org);if(l){const ou=OUS.includes(W.s.ou)||(W.d1.own||{}).ou===W.s.ou?W.s.ou:l[1];const at=LINES.some(x=>x[0]===W.s.factory)||(W.d1.own||{}).fac===W.s.factory?W.s.factory:l[0];W.s.factory=at;W.s.ou=ou;if(W.d1.orgCode===codeOf(l)){W.d1.fac=at;W.d1.ou=ou}}      // The location may have a new name in the list.
   if(W.code&&W.code!==NEW&&!W.item)W.code='';if(W.s&&(W.s.zone||'')!==ZONE&&!mine().length){W.s=null;W.d1={}}}}
 function use(text){const d=JSON.parse(text);if(d.problem)return;ZONE=d.zone||'';LINES=d.factories;OUS=d.ous||[];SHUT=d.shut||[];PACKS=(d.packs||[]).map(([k,n,lines])=>{const old=PACKS.find(p=>p.k===k);return old||{k,n,lines,got:0,raw:null,low:''}});
- EVERY=d.every*1000;TEST=d.test;$('ver').textContent='27'}
+ EVERY=d.every*1000;TEST=d.test;$('ver').textContent='31'}
 async function start(){show('again',false);$('waitText').textContent='Loading the lists';$('waitWhy').textContent='This takes a few seconds.';let text='';
  try{text=await call('getStart',ZONE);const no=JSON.parse(text).problem,pick=JSON.parse(text).choose||[];if(pick.length){$('waitText').textContent='Choose your zone';$('waitWhy').textContent='';pick.forEach(z=>{const b=document.createElement('button');b.type='button';b.className='main';b.style.margin='6px 0';b.textContent=z;b.onclick=()=>{location.search='?zone='+encodeURIComponent(z)};$('wait').append(b)});return}if(no){const left=(JSON.parse(localStorage.getItem(KEY)||'{}').lines||[]).filter(l=>!l.sent&&!l.bad).length,shut=JSON.parse(text).closed;$('waitText').textContent=shut?'Counting is closed':'This link does not work';$('waitWhy').textContent=no+(left?` ${many(left,'count')} on this device ${left===1?'was':'were'} not sent. Show this to the audit team, and do not clear this device.`:'');show('again',true);return}use(text);try{localStorage.setItem(LKEY,text)}catch(e){}}
  catch(e){try{text=localStorage.getItem(LKEY)||''}catch(x){}if(text)use(text);else{$('waitText').textContent='The lists did not load';$('waitWhy').textContent='Check the internet and try again.';show('again',true);return}}
  try{localStorage.setItem('annual-count-test','1');canSave=localStorage.getItem('annual-count-test')==='1'}catch(e){canSave=false}
- show('wait',false);show('strip',TEST);load();ready=true;{const[c,n,own]=phone();savePhone(c,n,own||(S.me&&S.lines.some(l=>l.id.startsWith(c+'-')&&l.staff===S.me.id)?S.me.id:''))}claim();fill();draw();getItems();getStock()}
+ show('wait',false);show('strip',TEST);load();ready=true;{const[c,n,own]=phone();savePhone(c,n,own||(S.me&&S.lines.some(l=>l.id.startsWith(c+'-')&&l.staff===S.me.id)?S.me.id:''))}claim();fill();draw();getItems();getStock();setTimeout(pull,3000+Math.random()*9000)}
 on('again','click',start);start();
 }</script></body></html>
