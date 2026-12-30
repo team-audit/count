@@ -34,7 +34,7 @@ table{width:100%;border-collapse:collapse;font-size:15px}th{text-align:start;fon
 dialog{border:0;border-radius:14px;background:var(--card);color:var(--ink);max-width:520px;width:calc(100% - 24px);padding:22px}dialog::backdrop{background:rgb(0 0 0/.5)}dialog>div,dialog>form{display:grid;gap:14px}#dt{white-space:pre-line}#qty,#dmg{font-size:22px;font-weight:700}
 </style></head><body>
 <header><div class="wrap"><h1>My day</h1><p id="who">Check your own counts</p></div></header>
-<div class="note" id="strip" hidden><div class="wrap" style="padding-block:9px">Test version 32. Your changes really go to the Google Sheet.</div></div>
+<div class="note" id="strip" hidden><div class="wrap" style="padding-block:9px">Test version 34. Your changes really go to the Google Sheet.</div></div>
 <nav aria-label="Parts of the page"><div class="wrap" id="nav"><button type="button" data-go="you">1. You</button><button type="button" data-go="day" disabled>2. My day</button></div></nav>
 <main class="wrap">
 <div id="wait" class="card one" hidden><h2 id="waitText">Loading</h2><p class="hint" id="waitWhy">This takes a few seconds.</p></div>
@@ -58,7 +58,7 @@ dialog{border:0;border-radius:14px;background:var(--card);color:var(--ink);max-w
  <details id="gone" hidden><summary id="goneN"></summary><div id="goneL"></div></details></div>
 </section>
 <section class="card"><h2>Other phones with your details</h2><div id="others" style="display:grid;gap:12px"></div></section>
-<section class="card"><h2 id="fh"></h2><p id="ft"></p><p class="err" id="e3" role="alert" hidden></p><div class="row"><button class="done" type="button" id="finish">Final submit</button><button type="button" id="reopen">Open my day again</button></div></section>
+<section class="card"><h2 id="fh"></h2><p id="ft"></p><p class="err" id="e3" role="alert" hidden></p><div class="row"><button class="done" type="button" id="finish">Final submit</button></div></section>
 </div>
 </main>
 <dialog id="ed"><form id="edF" novalidate><h2>Change a count</h2><p><strong id="edN"></strong><br><span class="hint" id="edC"></span></p>
@@ -124,7 +124,7 @@ function draw(){
  // Other phones: the same Staff ID or mobile number is serious. The same name alone can be another person.
  const X=[...D.others].sort((a,b)=>(a.same.join()==='name')-(b.same.join()==='name')),and=a=>a.length<2?a.join(''):a.slice(0,-1).join(', ')+' and '+a[a.length-1],time=o=>`${dayText(dayKey(o.first)).split(' ').slice(1,3).join(' ')}, ${clock(o.first)}${o.last>o.first?' to '+(dayKey(o.first)===dayKey(o.last)?'':dayText(dayKey(o.last)).split(' ').slice(1,3).join(' ')+', ')+clock(o.last):''}`;
  $('others').innerHTML=(X.length?'<p>These phones use something of yours, but not your birthday code. Is one of them yours? Then open the counting form there and correct your birthday code. If not, show this to your team leader. Only the team leader can remove those counts.</p>':'<p><span class="tag a">Good</span> No other phone uses your Staff ID, mobile number or name with another birthday code.</p>')+X.map(o=>{const only=o.same.join()==='name';return`<div class="box${only||o.stop?'':' bc'}"><div class="row between"><strong>${o.model?esc(o.model):'Another phone'}</strong><span class="tag ${o.gone||only||o.stop?'s':'c'}">${o.gone?'Removed':o.stop?'Stopped':only?'Same name only':'Check'}</span></div>${o.stop?`<p>It tried to use your ${esc(o.same[0])} with another birthday code. It was stopped and could not count.</p><p class="hint">${esc(time(o))}</p></div>`:`<p>The same ${and(o.same)}${only?`, but another Staff ID (${esc(o.staff)}). This can be another person`:o.same.includes('Staff ID')?'':`, with the Staff ID ${esc(o.staff)}`}. Birthday code: ${o.birth==='Missing'?'not written':'different'}.</p><p class="hint">Counted ${esc(time(o))}, ORG ${esc(o.orgs.join(', '))}. For the team leader: ${esc(o.phone)}.</p></div>`}`}).join('');
- const left=unsent(),done=!!D.finish;$('fh').textContent=done?'Your day is finished':'Finish your day';$('ft').textContent=done?`Final submit at ${clock(D.finish)}. Nothing can be changed until you open it again.`:left?`${many(left,'count')} on this phone ${left===1?'is':'are'} not sent yet. Open the counting form and wait until everything is sent. Then press “Look again”.`:'Check your counts first. Then press Final submit. You can open your day again if you forgot something.';show('finish',!done);show('reopen',done);$('finish').disabled=!L.length||!!left}
+ const left=unsent(),done=!!D.finish;$('fh').textContent=done?'Your day is finished':'Finish your day';$('ft').textContent=done?`Final submit at ${clock(D.finish)}. The counts of this day cannot be changed any more.`:left?`${many(left,'count')} on this phone ${left===1?'is':'are'} not sent yet. Open the counting form and wait until everything is sent. Then press “Look again”.`:'Check your counts first. Change or delete what is wrong. Then press Final submit. After that, nothing can be changed.';show('finish',!done);$('finish').disabled=!L.length||!!left}
 // On the phone that counted: are there counts that are not sent yet?
 const local=()=>{try{const m=/^([A-Z0-9]{8})-\d+(?:-(.+))?$/.exec(localStorage.getItem('annual-count-phone')||''),s=JSON.parse(localStorage.getItem('annual-count-13')||'null');return{code:m?m[1]:'',S:s}}catch(e){return{code:'',S:null}}};
 function unsent(){const{code,S}=local();return S&&D.phones.some(p=>p.phone===code)?(S.lines||[]).filter(l=>!l.sent&&!l.bad&&!l.shut&&low(l.staff)===low(me.staff)&&dayKey(l.at)===day).length:0}
@@ -151,8 +151,8 @@ const otherDay=k=>{if(busy||!k||k===day||k>dayKey())return;day=k;D=null;org='';d
 on('look','click',()=>look(false));
 function dialog(h,t,w,y,f){$('dh').textContent=h;$('dt').textContent=t;$('dw').textContent=w;$('dy').textContent=y;ask=f;$('dlg').showModal()}
 on('dn','click',()=>$('dlg').close());on('dy','click',()=>{$('dlg').close();ask&&ask()});
-async function note(t){const n=linesOf().filter(l=>!l.del).length;busy=true;$('finish').disabled=$('reopen').disabled=true;say('e3');let a=null;try{a=JSON.parse(await call('sendNote',JSON.stringify({t,zone:ZONE,staff:me.staff,phones:D.phones.map(p=>p.phone),b:me.b,day,n})))}catch(e){}busy=false;$('reopen').disabled=false;if(a)D.finish=t==='finish'?a.at:0;draw();if(!a)say('e3','It was not saved. Check the internet and try again.')}
-on('finish','click',()=>{const L=linesOf().filter(l=>!l.del);dialog('Final submit?',`${dayText(day)}.\n${many(L.length,'count')} in ORG ${[...new Set(L.map(l=>l.orgCode))].sort().join(', ')}.`,'After this, nothing can be changed here until you open your day again.','Yes, final submit',()=>note('finish'))});on('reopen','click',()=>note('open'));
+async function note(t){const n=linesOf().filter(l=>!l.del).length;busy=true;$('finish').disabled=true;say('e3');let a=null;try{a=JSON.parse(await call('sendNote',JSON.stringify({t,zone:ZONE,staff:me.staff,phones:D.phones.map(p=>p.phone),b:me.b,day,n})))}catch(e){}busy=false;if(a)D.finish=a.at;draw();if(!a)say('e3','It was not saved. Check the internet and try again.')}
+on('finish','click',()=>{const L=linesOf().filter(l=>!l.del);dialog('Final submit?',`${dayText(day)}.\n${many(L.length,'count')} in ORG ${[...new Set(L.map(l=>l.orgCode))].sort().join(', ')}.`,'After this, you cannot change or delete the counts of this day any more.','Yes, final submit',()=>note('finish'))});
 wide.addEventListener('change',draw);
 // ---- Start
 (async()=>{
