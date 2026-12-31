@@ -9,7 +9,7 @@
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Schibsted Grotesk",system-ui,sans-serif;overflow-x:clip}
 h1,h2,p{margin:0}h2{font-size:21px;line-height:1.2}
 button,input,select{font:inherit;color:inherit;border-radius:8px}
-button{min-height:46px;padding:9px 16px;border:1.5px solid var(--line);background:var(--card);font-weight:600;cursor:pointer}button:disabled{opacity:.45;cursor:default}
+button{min-height:46px;padding:9px 16px;border:1.5px solid var(--line);background:var(--card);font-weight:600;cursor:pointer}button:disabled{opacity:.45;cursor:default}input:disabled{background:var(--bg);color:var(--ink);-webkit-text-fill-color:var(--ink);opacity:1}
 button.main{background:var(--blue);border-color:var(--blue);color:var(--on)}button.done{background:var(--good);border-color:var(--good);color:var(--on)}button.small{min-height:44px;padding:6px 13px;font-size:15px}
 input,select{width:100%;min-height:50px;padding:10px 12px;border:1.5px solid var(--line);background:var(--card)}
 :focus-visible{outline:3px solid var(--blue);outline-offset:2px}
@@ -182,10 +182,16 @@ const shutText=x=>`Counting is closed for ORG ${x[1]} at ${x[0]}.`,shutCode=t=>S
 const shutPlace=t=>{const x=LINES.some(l=>low(l[0])===low(t))?null:SHUT.find(x=>low(x[0])===low(t));return x?`Counting at ${x[0]} is closed.`:''},shutHere=(id,t)=>id==='fac'?shutPlace(t):BOX[id].of&&shutCode(t)?shutText(shutCode(t)):'';
 const wrong=id=>{const t=$(id).value.trim();return shutHere(id,t)?shutHere(id,t):!t?`Write or choose the ${BOX[id].name}.`:inList(id,t)||isOwn(id,t)||(id==='org'&&isOwn('orgCode',$('orgCode').value.trim()))||(id==='orgCode'&&isOwn('org',$('org').value.trim()))?'':id==='orgCode'&&noCode(t)?'Choose the ORG name too. It says which ORG this is.':`“${t}” is not in the list. Choose one, or press the blue line under the box to keep what you wrote.`};
 
+// Counts that are not submitted belong to one location, ORG and OU, so these boxes are locked and always show the place of the counts.
+// Building and floor are free at any time. Every count keeps the building and floor that it was counted in.
+const locked=()=>!!(S.me&&W.s&&mine().length),otherZone=()=>(W.s.zone||'')!==ZONE?`These counts are from ${W.s.zone?'the '+W.s.zone+' zone':'another link'}. Submit them in part 4 first.`:'';
+function hold(){const H=locked(),s=W.s;
+ if(H)Object.entries({fac:s.factory,orgCode:LINES.some(l=>l[2]===s.org&&codeOf(l)===NOCODE)?NOCODE:s.orgCode,org:s.org,ou:s.ou}).forEach(([k,v])=>{if($(k).value===v&&W.d1[k]===v)return;$(k).value=W.d1[k]=v;W.d1.own={...(W.d1.own||{})};if(inList(k,v))delete W.d1.own[k];else W.d1.own[k]=v;if(k==='fac')lastFac=v;say('e1')});
+ ['fac','orgCode','org','ou'].forEach(k=>$(k).disabled=H)}
 function draw(){
  if(!ready)return;const u=!!S.me&&!!S.me.b;if(!u){S.view='you';if(S.me)say('msg',S.why?S.why+' Your counts are safe on this phone.':'New: write your birthday code one time. Then you can go on. Your counts are safe.')}else if(S.view==='count'&&!W.s)S.view='place';else if(S.view==='count'&&!W.edit&&(W.s.zone||'')!==ZONE){S.view='review';say('msg',`These counts are from ${W.s.zone?'the '+W.s.zone+' zone':'another link'}. Submit them first. Then you can count here.`)}
  
- ['you','place','count','review'].forEach(v=>show(v,S.view===v));document.body.classList.toggle('counting',S.view==='count');
+ hold();['you','place','count','review'].forEach(v=>show(v,S.view===v));document.body.classList.toggle('counting',S.view==='count');
  {const[c,,own]=phone();say('phone',(own?`This phone counts for Staff ID ${own} only. `:'')+`Phone code: ${c}`);show('out',!!own);birthHint()}
  all('#nav button').forEach(b=>{const v=b.dataset.go;b.disabled=v!=='you'&&(!u||(v==='count'&&!W.s));S.view===v?b.setAttribute('aria-current','step'):b.removeAttribute('aria-current')});
  $('go1').textContent=mine().length?'Continue counting':'Start counting';
@@ -380,11 +386,14 @@ for(const id in BOX){const e=$(id),L=$(id+'L');
  L.addEventListener('mousedown',k=>k.preventDefault());
  L.addEventListener('click',k=>{const b=k.target.closest('button');if(b)b.dataset.own!==undefined?choose(id,b.dataset.own,true,true):b.dataset.org!==undefined?choose('org',b.dataset.org,false,true):choose(id,b.dataset.v,false,true)})}
 const read1=()=>{F1.forEach(i=>W.d1[i]=$(i).value);say('e1');soon()};on('place','input',read1);on('place','change',read1);
-on('place','submit',e=>{e.preventDefault();const v=k=>$(k).value.trim(),x=k=>(inList(k,v(k))||{v:v(k)}).v;
+on('place','submit',e=>{e.preventDefault();const v=k=>$(k).value.trim();
+ if(locked()){      // Only the building and floor change.
+  const no=otherZone()||shutHere('fac',W.s.factory)||shutHere('orgCode',W.s.orgCode)||(v('building')?'':'Write the building.');if(no){say('e1',no);if(!v('building'))$('building').focus();return}
+  say('e1');say('msg');W.s={...W.s,building:v('building'),floor:v('floor')};go('count');next();if(STOCK[W.s.orgCode]!==undefined)getStock();return}
+ const x=k=>(inList(k,v(k))||{v:v(k)}).v;
  const s={factory:x('fac'),ou:x('ou'),org:x('org'),orgCode:x('orgCode'),building:v('building'),floor:v('floor'),zone:ZONE};
  if(noCode(s.orgCode))s.orgCode=s.org;      // Without a code, the ORG name is used.
  const bad=[['fac',wrong('fac')],['orgCode',wrong('orgCode')],['org',wrong('org')],['ou',wrong('ou')],['building',s.building?'':'Write the building.']].find(b=>b[1]);if(bad){say('e1',bad[1]);$(bad[0]).focus();return}
- if(mine().length&&W.s&&['factory','ou','org','orgCode'].some(k=>W.s[k]!==s[k])){say('e1','You have counts that are not submitted. Submit them in part 4 before you change the location, ORG or OU.');return}
  say('e1');say('msg');W.s=s;go('count');next();if(STOCK[s.orgCode]!==undefined)getStock()});
 on('change','click',()=>{if(W.edit)clearItem(true);go('place','building')});
 const step=(a,b)=>on(a,'keydown',e=>{if(e.key==='Enter'){e.preventDefault();b()}});step('rack',()=>$('bin').focus());step('bin',()=>$('clue').focus());step('clue',()=>$(!W.code?'q':W.code===NEW?'newName':thing().p>1?'part0':'qty').focus());step('newName',()=>$('newCode').focus());step('newCode',()=>$('newUnit').focus());
@@ -421,8 +430,8 @@ let today=dayOf();setInterval(()=>{if(!ready||paused)return;if(dayOf()!==today){
 document.addEventListener('visibilitychange',()=>{if(!ready||paused)return;if(document.hidden){if(slow){clearTimeout(slow);slow=0;keep()}if(waiting().length&&!busy){sendGroup();if(navigator.onLine)fillNow(true,3)}}else if(waiting().length&&!busy)nextAt=Date.now()+Math.random()*1500});
 addEventListener('online',()=>{if($('q').value.trim())hits();if(waiting().length)nextAt=Date.now()+1000+Math.random()*9000});
 addEventListener('beforeunload',e=>{if(S.lines.some(l=>!l.sent&&!l.bad&&!l.shut))e.preventDefault()});
-const claim=()=>{try{localStorage.setItem('annual-count-tab',Math.random()+'')}catch(e){}};
-addEventListener('storage',e=>{if((e.key===KEY||e.key==='annual-count-tab')&&ready&&!paused){paused=true;$('twoTabs').showModal()}});$('twoTabs').addEventListener('cancel',e=>e.preventDefault());
+let myTab='';const claim=()=>{myTab=Math.random()+'';try{localStorage.setItem('annual-count-tab',myTab)}catch(e){}},stillMine=()=>{try{return localStorage.getItem('annual-count-tab')===myTab}catch(e){return true}};      // The last save of the page that was just refreshed is not another tab.
+addEventListener('storage',e=>{if((e.key===KEY||e.key==='annual-count-tab')&&ready&&!paused&&!stillMine()){paused=true;$('twoTabs').showModal()}});$('twoTabs').addEventListener('cancel',e=>e.preventDefault());
 on('useThis','click',()=>{paused=false;claim();$('twoTabs').close();load();fill();draw()});
 // The audit team pressed "Start fresh": the test is over in this zone. This device forgets its older counts there, one time, and asks for the details again.
 // Counts that were made after that moment stay. AHEAD: how much the clock of this device is wrong. The phone code never changes.
@@ -436,7 +445,7 @@ function load(){let o=null;try{o=JSON.parse(localStorage.getItem(KEY))}catch(e){
 // The location or the OU of the chosen ORG may have a new name in the list.
 function names(){const l=W.s&&LINES.find(l=>l[3]===W.s.orgCode&&l[2]===W.s.org);if(!l)return;const ou=OUS.includes(W.s.ou)||(W.d1.own||{}).ou===W.s.ou?W.s.ou:l[1],at=LINES.some(x=>x[0]===W.s.factory)||(W.d1.own||{}).fac===W.s.factory?W.s.factory:l[0];W.s.factory=at;W.s.ou=ou;if(W.d1.orgCode===codeOf(l)){W.d1.fac=at;W.d1.ou=ou}}
 function use(text,live){const d=JSON.parse(text);if(d.problem)return;if(live&&d.now)AHEAD=Date.now()-d.now;FRESH=d.fresh||0;ZONE=d.zone||'';LINES=d.factories;OUS=d.ous||[];SHUT=d.shut||[];PACKS=(d.packs||[]).map(([k,n,lines])=>{const old=PACKS.find(p=>p.k===k);return old||{k,n,lines,got:0,raw:null,low:''}});
- EVERY=d.every*1000;TEST=d.test;$('ver').textContent='37'}
+ EVERY=d.every*1000;TEST=d.test;$('ver').textContent='38'}
 // Opening the form. Nobody waits for Google when it is not needed:
 // 1. This device has the lists from an earlier time: the whole form opens at once. The newest lists come a few seconds later.
 // 2. A new device: part 1. You opens at once. The lists come while the person writes.
