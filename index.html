@@ -2,7 +2,7 @@
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex"><title>Annual inventory count</title>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;600;700&display=swap">
+<link rel="stylesheet" media="print" onload="this.media='all'" href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;600;700&display=swap">
 <style>
 :root{color-scheme:light;--bg:#FAF6EF;--card:#FFFFFF;--ink:#2B2A28;--soft:#5E5A53;--line:#D9D1C3;--good:#1B8348;--warn:#F5B301;--bad:#C0392B;--blue:#2F6FB0;--orange:#E8742A;--on:#FFFFFF;--dark:#2B2A28}
 *{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
@@ -271,7 +271,7 @@ async function getItems(){
    await unpack(P,bits,d)}
   if(d)try{const mine=new Set(PACKS.map(p=>p.k)),K=await inStore(d,'readonly',s=>s.getAllKeys());for(const k of K)if(!mine.has(String(k).split('|')[0]))await inStore(d,'readwrite',s=>s.delete(k))}catch(e){}
  }catch(e){weak=true}
- getting=false;note();if($('q').value.trim())hits()}
+ getting=false;note();if($('q').value.trim())hits();if(!weak&&PACKS.length&&!full())getItems()}
 async function unpack(P,bits,d){
  let t=null;try{t=JSON.parse(localStorage.getItem(TRY)||'null');localStorage.setItem(TRY,JSON.stringify({n:(t&&Date.now()-t.at<2*864e5?t.n:0)+1,at:Date.now()}))}catch(e){}
  try{const b=new Uint8Array(await new Response(new Blob(bits).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());P.raw=b;P.low='\n'+ascii(flat(b))+'\n'}
@@ -338,7 +338,7 @@ function birthHint(){const e=$('pbirth'),v=e.value.replace(/\D/g,'').slice(0,8),
 // The door: the script looks if another phone uses this Staff ID or mobile number. With the same birthday code this phone gets in at once. With another one it is stopped.
 const knock=(me,was)=>!navigator.onLine?Promise.resolve(null):Promise.race([call('mayEnter',JSON.stringify({zone:ZONE,staff:me.id,mobile:me.mobile,phone:phone()[0],b:me.b,model:MODEL,was:was||undefined})).then(JSON.parse).catch(()=>null),new Promise(f=>setTimeout(f,20000,null))]);
 let atDoor=false;async function door(me,was){
- if(atDoor)return;atDoor=true;const b=$('you').querySelector('.main');b.disabled=true;b.textContent='Checking…';const a=await knock(me,was);atDoor=false;b.disabled=false;b.textContent='Next';
+ if(atDoor)return;atDoor=true;const b=$('you').querySelector('.main');b.disabled=true;b.textContent='Checking…';const a=await knock(me,was);let go=true;if(early&&!(a&&a.stop)){b.textContent='Loading the lists…';go=await early.p}atDoor=false;b.disabled=false;b.textContent='Next';if(!go)return;
  if(a&&a.stop){say('e0',a.stop);$('e0').scrollIntoView({block:'center'});return}enter(me,was,!!a)}
 // No answer at the door, for example without internet: the person can start, and the form asks again before the first counts are sent.
 let telling=0;async function tell(){if(!S.tell||Date.now()<telling||!S.me||!S.me.b||!navigator.onLine)return;telling=Date.now()+30000;const who=S.me.b+S.me.id,a=await knock(S.me,S.was);if(!S.me||S.me.b+S.me.id!==who)return;
@@ -427,18 +427,41 @@ on('useThis','click',()=>{paused=false;claim();$('twoTabs').close();load();fill(
 // The audit team pressed "Start fresh": the test is over in this zone. This device forgets its older counts there, one time, and asks for the details again.
 // Counts that were made after that moment stay. AHEAD: how much the clock of this device is wrong. The phone code never changes.
 function renew(){const z=low(ZONE),here=l=>low(l.zone||'')===z;S.fresh=S.fresh||{};if(!(FRESH>(S.fresh[z]||0)))return false;S.fresh={...S.fresh,[z]:FRESH};
- const n=S.lines.length,was=!!S.me;S.lines=S.lines.filter(l=>!here(l)||Date.parse(l.at)-AHEAD>=FRESH);const gone=n-S.lines.length;
+ const n=S.lines.length,was=!!S.me;if(!n&&!was){const[c,k]=phone();savePhone(c,k);return false}      // Nothing to forget. The person may be writing his details at this moment.
+ S.lines=S.lines.filter(l=>!here(l)||Date.parse(l.at)-AHEAD>=FRESH);const gone=n-S.lines.length;
  if(S.lines.some(here)||(n&&!gone)){if(gone){S.old=[];Object.values(S.w).forEach(w=>{w.undo=[];if(w.edit&&!S.lines.some(l=>l.id===w.edit))Object.assign(w,{edit:'',code:'',item:null,parts:[],d2:{}})})}return!!gone}
  S={...blank(),lines:S.lines,fresh:S.fresh,units:S.units};W=work();kind='';$('pbirth').value='';const[c,k]=phone();savePhone(c,k);if(was)say('msg','The test is over. The test counts are removed from this device. Write your own details one time to start.');return true}
 function load(){let o=null;try{o=JSON.parse(localStorage.getItem(KEY))}catch(e){}if(o&&o.v===3)S={...blank(),...o};renew();const old=Date.now()-3*864e5;S.lines=S.lines.filter(l=>!(l.sub&&l.sent&&Date.parse(l.at)<old));
- if(S.me){W={...work(),...S.w[S.me.id]};['fac','ou','org'].forEach(k=>{if(W.d1[k]==='*'){W.d1[k]=W.d1[k+'Name']||'';W.d1.own={...(W.d1.own||{}),[k]:W.d1[k]}}});S.w[S.me.id]=W;const l=W.s&&LINES.find(l=>l[3]===W.s.orgCode&&l[2]===W.s.org);if(l){const ou=OUS.includes(W.s.ou)||(W.d1.own||{}).ou===W.s.ou?W.s.ou:l[1];const at=LINES.some(x=>x[0]===W.s.factory)||(W.d1.own||{}).fac===W.s.factory?W.s.factory:l[0];W.s.factory=at;W.s.ou=ou;if(W.d1.orgCode===codeOf(l)){W.d1.fac=at;W.d1.ou=ou}}      // The location may have a new name in the list.
-  if(W.code&&W.code!==NEW&&!W.item)W.code='';if(W.s&&(W.s.zone||'')!==ZONE&&!mine().length){W.s=null;W.d1={}}}}
+ if(S.me){W={...work(),...S.w[S.me.id]};['fac','ou','org'].forEach(k=>{if(W.d1[k]==='*'){W.d1[k]=W.d1[k+'Name']||'';W.d1.own={...(W.d1.own||{}),[k]:W.d1[k]}}});S.w[S.me.id]=W;names();if(W.code&&W.code!==NEW&&!W.item)W.code='';if(W.s&&(W.s.zone||'')!==ZONE&&!mine().length){W.s=null;W.d1={}}}}
+// The location or the OU of the chosen ORG may have a new name in the list.
+function names(){const l=W.s&&LINES.find(l=>l[3]===W.s.orgCode&&l[2]===W.s.org);if(!l)return;const ou=OUS.includes(W.s.ou)||(W.d1.own||{}).ou===W.s.ou?W.s.ou:l[1],at=LINES.some(x=>x[0]===W.s.factory)||(W.d1.own||{}).fac===W.s.factory?W.s.factory:l[0];W.s.factory=at;W.s.ou=ou;if(W.d1.orgCode===codeOf(l)){W.d1.fac=at;W.d1.ou=ou}}
 function use(text,live){const d=JSON.parse(text);if(d.problem)return;if(live&&d.now)AHEAD=Date.now()-d.now;FRESH=d.fresh||0;ZONE=d.zone||'';LINES=d.factories;OUS=d.ous||[];SHUT=d.shut||[];PACKS=(d.packs||[]).map(([k,n,lines])=>{const old=PACKS.find(p=>p.k===k);return old||{k,n,lines,got:0,raw:null,low:''}});
- EVERY=d.every*1000;TEST=d.test;$('ver').textContent='36'}
-async function start(){show('again',false);$('waitText').textContent='Loading the lists';$('waitWhy').textContent='This takes a few seconds.';let text='';
- try{text=await call('getStart',ZONE);const no=JSON.parse(text).problem,pick=JSON.parse(text).choose||[];if(pick.length){$('waitText').textContent='Choose your zone';$('waitWhy').textContent='';pick.forEach(z=>{const b=document.createElement('button');b.type='button';b.className='main';b.style.margin='6px 0';b.textContent=z;b.onclick=()=>{location.search='?zone='+encodeURIComponent(z)};$('wait').append(b)});return}if(no){const left=(JSON.parse(localStorage.getItem(KEY)||'{}').lines||[]).filter(l=>!l.sent&&!l.bad).length,shut=JSON.parse(text).closed;$('waitText').textContent=shut?'Counting is closed':'This link does not work';$('waitWhy').textContent=no+(left?` ${many(left,'count')} on this device ${left===1?'was':'were'} not sent. Show this to the audit team, and do not clear this device.`:'');show('again',true);return}use(text,true);try{localStorage.setItem(LKEY,text)}catch(e){}}
- catch(e){try{text=localStorage.getItem(LKEY)||''}catch(x){}if(text)use(text);else{$('waitText').textContent='The lists did not load';$('waitWhy').textContent='Check the internet and try again.';show('again',true);return}}
+ EVERY=d.every*1000;TEST=d.test;$('ver').textContent='37'}
+// Opening the form. Nobody waits for Google when it is not needed:
+// 1. This device has the lists from an earlier time: the whole form opens at once. The newest lists come a few seconds later.
+// 2. A new device: part 1. You opens at once. The lists come while the person writes.
+// 3. No zone in the link, or counts on this device but no lists: it waits for Google first.
+let early=null;
+function begin(){show('wait',false);show('strip',TEST);load();ready=true;{const[c,n,own]=phone();savePhone(c,n,own||(S.me&&S.lines.some(l=>l.id.startsWith(c+'-')&&l.staff===S.me.id)?S.me.id:''))}claim();fill();draw()}
+function lists(){getItems();getStock();setTimeout(pull,3000+Math.random()*9000)}
+// Instead of the form: a text, for example that counting is closed here.
+function noForm(h,t){if(ready)keep();ready=false;shut();['dlg','twoTabs'].forEach(i=>{if($(i).open)$(i).close()});say('msg');['you','place','count','review','strip'].forEach(v=>show(v,false));document.body.classList.remove('counting');all('#nav button').forEach(b=>{b.disabled=true;b.removeAttribute('aria-current')});show('wait',true);$('waitText').textContent=h;$('waitWhy').textContent=t;show('again',true);if(early){early.go(false);early=null}}
+async function start(){show('again',false);let saved='',had=null,open=false,text='',d=null;
  try{localStorage.setItem('annual-count-test','1');canSave=localStorage.getItem('annual-count-test')==='1'}catch(e){canSave=false}
- show('wait',false);show('strip',TEST);load();ready=true;{const[c,n,own]=phone();savePhone(c,n,own||(S.me&&S.lines.some(l=>l.id.startsWith(c+'-')&&l.staff===S.me.id)?S.me.id:''))}claim();fill();draw();getItems();getStock();setTimeout(pull,3000+Math.random()*9000)}
+ try{saved=localStorage.getItem(LKEY)||'';had=JSON.parse(localStorage.getItem(KEY)||'null')}catch(e){}
+ if(ZONE&&saved)try{use(saved);begin();lists();open=true}catch(e){saved=''}
+ if(ZONE&&!saved&&!(had&&(had.me||(had.lines||[]).length))){early={};early.p=new Promise(f=>early.go=f);begin()}
+ if(!ready){show('wait',true);$('waitText').textContent='Loading the lists';$('waitWhy').textContent='This takes a few seconds.'}
+ for(let i=0;i<3&&!d;i++){if(i)await wait(i*3000);try{text=await call('getStart',ZONE);d=JSON.parse(text)}catch(e){d=null}if(!navigator.onLine||(!d&&!ready))break}
+ if(d&&(d.choose||[]).length){$('waitText').textContent='Choose your zone';$('waitWhy').textContent='';d.choose.forEach(z=>{const b=document.createElement('button');b.type='button';b.className='main';b.style.margin='6px 0';b.textContent=z;b.onclick=()=>{location.search='?zone='+encodeURIComponent(z)};$('wait').append(b)});return}
+ if(d&&d.problem){try{localStorage.removeItem(LKEY)}catch(e){}if(ready)keep();let L=[];try{L=JSON.parse(localStorage.getItem(KEY)||'{}').lines||[]}catch(e){}const left=L.filter(l=>!l.sent&&!l.bad).length;noForm(d.closed?'Counting is closed':'This link does not work',d.problem+(left?` ${many(left,'count')} on this device ${left===1?'was':'were'} not sent. Show this to the audit team, and do not clear this device.`:''));return}
+ if(d){use(text,true);try{localStorage.setItem(LKEY,text)}catch(e){}}
+ else if(open)return;      // No answer. The form works on with the lists from before.
+ else if(saved&&!early)use(saved);
+ else{noForm('The lists did not load','Check the internet and try again.');return}
+ if(!ready){begin();lists();return}
+ show('strip',TEST);if(renew()){fill();draw()}
+ if(early){early.go(true);early=null;drawSync();lists()}
+ else{const cut=t=>{const x=JSON.parse(t);return JSON.stringify([x.zone,x.factories,x.ous,x.shut])};if(cut(saved)!==cut(text)){names();if(!$('place').contains(document.activeElement))fill();draw()}getItems()}}
 on('again','click',start);start();
 }</script></body></html>

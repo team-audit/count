@@ -2,9 +2,9 @@
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex"><title>My day, annual inventory count</title>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;600;700&display=swap">
+<link rel="stylesheet" media="print" onload="this.media='all'" href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;600;700&display=swap">
 <style>
-:root{color-scheme:light;--bg:#FAF6EF;--card:#FFFFFF;--ink:#2B2A28;--soft:#5E5A53;--line:#D9D1C3;--good:#1B8348;--warn:#F5B301;--bad:#C0392B;--blue:#2F6FB0;--orange:#E8742A;--on:#FFFFFF;--dark:#2B2A28}
+:root{color-scheme:light;--bg:#FAF6EF;--card:#FFFFFF;--ink:#2B2A28;--soft:#5E5A53;--line:#D9D1C3;--good:#1B8348;--warn:#F5B301;--bad:#C0392B;--blue:#4361EE;--orange:#E8742A;--on:#FFFFFF;--dark:#2B2A28}
 *{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Schibsted Grotesk",system-ui,sans-serif;overflow-x:clip}
 h1,h2,p{margin:0}h2{font-size:21px;line-height:1.2}
@@ -34,7 +34,7 @@ table{width:100%;border-collapse:collapse;font-size:15px}th{text-align:start;fon
 dialog{border:0;border-radius:14px;background:var(--card);color:var(--ink);max-width:520px;width:calc(100% - 24px);padding:22px}dialog::backdrop{background:rgb(0 0 0/.5)}dialog>div,dialog>form{display:grid;gap:14px}#dt{white-space:pre-line}#qty,#dmg{font-size:22px;font-weight:700}
 </style></head><body>
 <header><div class="wrap"><h1>My day</h1><p id="who">Check your own counts</p></div></header>
-<div class="note" id="strip" hidden><div class="wrap" style="padding-block:9px">Test version 34. Your changes really go to the Google Sheet.</div></div>
+<div class="note" id="strip" hidden><div class="wrap" style="padding-block:9px">Test version 37. Your changes really go to the Google Sheet.</div></div>
 <nav aria-label="Parts of the page"><div class="wrap" id="nav"><button type="button" data-go="you">1. You</button><button type="button" data-go="day" disabled>2. My day</button></div></nav>
 <main class="wrap">
 <div id="wait" class="card one" hidden><h2 id="waitText">Loading</h2><p class="hint" id="waitWhy">This takes a few seconds.</p></div>
@@ -129,11 +129,13 @@ function draw(){
 const local=()=>{try{const m=/^([A-Z0-9]{8})-\d+(?:-(.+))?$/.exec(localStorage.getItem('annual-count-phone')||''),s=JSON.parse(localStorage.getItem('annual-count-13')||'null');return{code:m?m[1]:'',S:s}}catch(e){return{code:'',S:null}}};
 function unsent(){const{code,S}=local();return S&&D.phones.some(p=>p.phone===code)?(S.lines||[]).filter(l=>!l.sent&&!l.bad&&!l.shut&&low(l.staff)===low(me.staff)&&dayKey(l.at)===day).length:0}
 // Every change goes to the Inbox of the zone, like a count from the form. The number of a change is its time, so the last change always wins.
-let fillLater=0;async function save(l,change,word){
+// Asks the script to put the change in the sheets. The inventory sheet waits a minute there, so it asks again, three times at most.
+let fillLater=0;function fillNow(left){clearTimeout(fillLater);call('fillSheets',false).then(s=>{if(s>0&&left)fillLater=setTimeout(()=>fillNow(left-1),s*1000)}).catch(()=>{})}
+async function save(l,change,word){
  const x={...l,...change,v:Math.max(l.v+1,Math.floor(Date.now()/1000)),log:[l.log,`${word} in My day at ${stamp()}`].filter(Boolean).join('. ').slice(-900)};let a=null;
  try{a=await call('receiveCounts',JSON.stringify({group:phoneOf(l)+'.day'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),b:me.b,lines:[x]}))}catch(e){return'It was not saved. Check the internet and try again.'}
  if(a.refused.length)return a.refused[0].why;if(a.closed.length){D.shut=[...new Set([...D.shut,l.orgCode])];return`Counting is closed for ORG ${l.orgCode}. Nothing can be changed there now.`}
- D.lines[l.id]=x;clearTimeout(fillLater);fillLater=setTimeout(()=>call('fillSheets',false).catch(()=>{}),a.fill?500:26000);return''}
+ D.lines[l.id]=x;clearTimeout(fillLater);fillLater=setTimeout(()=>fillNow(3),a.fill?500:26000);return''}
 let msgEnd=0;const tell=t=>{say('msg',t);clearTimeout(msgEnd);msgEnd=setTimeout(()=>say('msg'),6000)};
 const find=e=>{const b=e.target.closest('button');return b?[b,D.lines[b.dataset.e||b.dataset.d||b.dataset.r]]:[]};
 on('lines','click',e=>{const[b,l]=find(e);if(!l)return;if(b.dataset.d){dialog('Delete this count?',`${l.name}\n${fmt(l.qty)} ${l.uom}, ORG ${l.orgCode}. ${place(l)}.`,'You can put it back later.','Yes, delete',async()=>{b.disabled=true;const p=await save(l,{del:true},'Deleted');draw();tell(p||'Deleted. The sheet shows it in about 2 minutes.')});return}
