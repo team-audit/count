@@ -84,7 +84,8 @@ fieldset{border:0;margin:0;padding:0}.pick{display:grid;grid-template-columns:1f
  <div id="find"><label for="q" id="ql">Item code or name <span class="must" aria-hidden="true">*</span></label><input id="q" aria-required="true" type="search" autocomplete="off" aria-describedby="qh" enterkeyhint="search"><p class="hint" id="qh"></p><div id="hits" hidden></div><button type="button" id="unl" style="width:100%;margin-top:10px">Item not in the list</button></div>
  <div id="item" class="box" hidden><div class="row between"><span class="tag" id="stat"></span><button class="small" type="button" id="other">Pick another item</button></div><strong id="iname"></strong><span class="hint" id="icode"></span><span id="istat"></span></div>
  <div id="newBox" hidden style="gap:14px"><div><label for="newName">Describe the item <span class="hint">if you can</span></label><input id="newName" autocomplete="off"><p class="hint">For example name, size, colour or brand.</p></div>
-  <div class="two"><div><label for="newCode">Code on the label <span class="hint">if any</span></label><input id="newCode" autocomplete="off"></div><div><label for="newUnit">UOM <span class="hint">if you can</span></label><div class="combo"><input id="newUnit" autocomplete="off" autocapitalize="off" spellcheck="false" role="combobox" aria-expanded="false" aria-autocomplete="list" aria-controls="newUnitL" enterkeyhint="next" placeholder="Type or choose"><div id="newUnitL" class="list" role="listbox" hidden></div></div></div></div></div>
+  <div><label for="newCode">Code on the label <span class="hint">if any</span></label><input id="newCode" autocomplete="off"></div>
+  <div><label for="newKind">Is this item WIP or SFG? <span class="must" aria-hidden="true">*</span></label><select id="newKind" aria-required="true"><option value="">Choose</option><option value="WIP">WIP (work in process)</option><option value="SFG">SFG (semi finished good)</option></select></div></div>
  <div id="amount" hidden>
   <div id="partBox" hidden><label>Pieces found of each part <span class="must" aria-hidden="true">*</span></label><div id="parts"></div><p id="sets"></p></div>
   <div class="two"><div id="qtyBox"><label for="qty">Physical quantity <span class="must" aria-hidden="true">*</span> <span class="hint" id="uom"></span></label><input id="qty" aria-required="true" inputmode="decimal" autocomplete="off" enterkeyhint="done"></div>
@@ -116,11 +117,11 @@ dialog{border:0;border-radius:14px;background:var(--card);color:var(--ink);max-w
 
 <script>{
 let LINES=[],OUS=[],SHUT=[],PACKS=[],EVERY=5000,TEST=false,FRESH=0,AHEAD=0;
-const UNITS=['Piece','Kilogram','Pair','Set','Packet','Box','Bag','Roll','Metre','Litre'],WHOLE=/^(pieces?|pcs|pair|pai|set|packet|pkt|pack|box|bag|rolls?|rol|nos|ea|unt)$/i;
+const WHOLE=/^(pieces?|pcs|pair|pai|set|packet|pkt|pack|box|bag|rolls?|rol|nos|ea|unt)$/i;
 const WORD={a:'Available',n:'Not available',c:'Check',s:'No book stock yet'},KEY='annual-count-13',LKEY='annual-count-lists-16-'+(document.body.dataset.zone||new URLSearchParams(location.search).get('zone')||''),NEW='*';
 let ZONE=document.body.dataset.zone||new URLSearchParams(location.search).get('zone')||'';
 const $=i=>document.getElementById(i),all=q=>[...document.querySelectorAll(q)],esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
-const F0=['pid','pname','pmob'],F1=['fac','orgCode','org','ou','building','floor'],F2=['rack','bin','clue','newName','newCode','newUnit','qty','dmg','rem'],wide=matchMedia('(min-width:1080px)');
+const F0=['pid','pname','pmob'],F1=['fac','orgCode','org','ou','building','floor'],F2=['rack','bin','clue','newName','newCode','newKind','qty','dmg','rem'],wide=matchMedia('(min-width:1080px)');
 const work=()=>({s:null,d1:{},d2:{},parts:[],code:'',item:null,edit:'',undo:[]});
 const blank=()=>({v:3,me:null,d0:{},view:'you',w:{},lines:[],old:[],fresh:{}});
 let S=blank(),W=work(),kind='',ask=null,nextAt=0,busy=false,tries=0,paused=false,canSave=true,ready=false;
@@ -150,9 +151,9 @@ const uniq=L=>[...new Set(L)],src=ou=>{const L=LINES.filter(l=>low(l[0])===low($
 // The boxes with a list. People can write in them, and the list gets shorter with every letter or number.
 const NOCODE='No code',noCode=t=>low(t)===low(NOCODE),codeOf=l=>l[3]===l[2]?NOCODE:l[3];      // An ORG without a code: its name stands in both places of the list.
 const BOX={fac:{name:'location name',next:'orgCode',L:()=>uniq(LINES.map(l=>l[0])).map(v=>({v}))},ou:{name:'OU',next:'building',L:()=>uniq([...src().map(l=>l[1]),...OUS]).map(v=>({v}))},
- orgCode:{name:'ORG code',next:'ou',of:l=>({v:codeOf(l),c:l[2],l}),L:()=>LINES.map(BOX.orgCode.of)},org:{name:'ORG name',next:'ou',of:l=>({v:l[2],c:codeOf(l),l}),L:()=>LINES.map(BOX.org.of)},newUnit:{name:'UOM',next:'qty',L:()=>uniq([...UNITS,...(S.units||[])]).map(v=>({v}))}};
+ orgCode:{name:'ORG code',next:'ou',of:l=>({v:codeOf(l),c:l[2],l}),L:()=>LINES.map(BOX.orgCode.of)},org:{name:'ORG name',next:'ou',of:l=>({v:l[2],c:codeOf(l),l}),L:()=>LINES.map(BOX.org.of)}};
 const inList=(id,t)=>{const L=BOX[id].L();if(BOX[id].of&&noCode(t)){const N=id==='org'?[]:L.filter(o=>o.v===NOCODE);return N.find(o=>low(o.c)===low($('org').value))||(N.length===1?N[0]:undefined)}      // Several ORGs have no code: the ORG name says which one.
- return L.find(o=>low(o.v)===low(t)||(!!o.c&&low(o.c)===low(t)))},isOwn=(id,t)=>id!=='newUnit'&&!!t&&(W.d1.own||{})[id]===t;
+ return L.find(o=>low(o.v)===low(t)||(!!o.c&&low(o.c)===low(t)))},isOwn=(id,t)=>!!t&&(W.d1.own||{})[id]===t;
 const rank=(o,t)=>{const v=low(o.v);return v===t||low(o.c||'')===t?0:v.startsWith(t)?1:v.split(/[\s()\-]+/).some(w=>w.startsWith(t))?2:3};
 let open='',lastFac='';
 function shut(){if(!open)return;show(open+'L',false);$(open).setAttribute('aria-expanded','false');open=''}
@@ -172,10 +173,10 @@ function after(id){
  if(id==='fac')W.d1.auto=false;
  if(id==='fac'&&low($('fac').value)!==low(lastFac)){lastFac=$('fac').value;['ou','org','orgCode'].forEach(k=>$(k).value='')}   // Another location: choose its ORG again.
  if(BOX[id].of)pair(id,true);ouNote();
- if(id==='newUnit'){W.d2.newUnit=$(id).value;$('uom').textContent=$(id).value;say('e2')}else{F1.forEach(i=>W.d1[i]=$(i).value);say('e1')}keep()}
+ F1.forEach(i=>W.d1[i]=$(i).value);say('e1');keep()}
 function choose(id,v,own,move){
- $(id).value=v;if(id==='newUnit'){if(own)S.units=uniq([...(S.units||[]),v]).slice(-20)}else{W.d1.own={...(W.d1.own||{})};own?W.d1.own[id]=v:delete W.d1.own[id]}
- shut();after(id);if(move)$(BOX[id].next==='qty'&&!$('qty').offsetParent?'q':after1(id)).focus()}
+ $(id).value=v;W.d1.own={...(W.d1.own||{})};own?W.d1.own[id]=v:delete W.d1.own[id];
+ shut();after(id);if(move)$(after1(id)).focus()}
 const after1=id=>id==='orgCode'&&!$('org').value.trim()?'org':id==='org'&&!$('orgCode').value.trim()?'orgCode':BOX[id].next==='ou'&&$('ou').value.trim()&&!wrong('ou')?'building':BOX[id].next;
 // What is wrong with the text in one of these boxes, or '' when it is good.
 const shutText=x=>`Counting is closed for ORG ${x[1]} at ${x[0]}.`,shutCode=t=>SHUT.find(x=>low(x[1])===low(t)||low(x[2])===low(t));      // x: location, ORG code, ORG name
@@ -228,8 +229,8 @@ function drawItem(){
  $('save').textContent=W.edit?'Save change':'Count';$('h2').textContent=W.edit?'Change a counted line':'Count an item';show('cancel',!!W.edit);$('save').disabled=!on;if(!on)return;
  const i=thing(),s=status(c);$('item').className='box b'+s;$('stat').className='tag '+s;$('stat').textContent=WORD[s];
  $('iname').textContent=i?i.n:'Item not in the list';$('icode').textContent=i?`Item code ${c}`:'';show('icode',!!i);
- $('istat').textContent=un?(s==='a'?'This code is in the stock of this ORG. ':'Someone will match it to an item later. ')+'Only the quantity is needed. Write the rest if you know it.':s==='a'?`This item is in the stock of ORG ${W.s.orgCode}.`:s==='n'?`This item is not in the stock of ORG ${W.s.orgCode}. You can still count it.`:`This item is in the item list. ORG ${W.s.orgCode} has no book stock yet, so the form cannot know if it is available.`;
- $('uom').textContent=i?i.u:$('newUnit').value;const m=i&&i.p>1;show('partBox',m);show('qtyBox',!m);
+ $('istat').textContent=un?(s==='a'?'This code is in the stock of this ORG. ':'Someone will match it to an item later. ')+'Choose WIP or SFG and write the quantity. Write the rest if you know it.':s==='a'?`This item is in the stock of ORG ${W.s.orgCode}.`:s==='n'?`This item is not in the stock of ORG ${W.s.orgCode}. You can still count it.`:`This item is in the item list. ORG ${W.s.orgCode} has no book stock yet, so the form cannot know if it is available.`;
+ $('uom').textContent=i?i.u:'';const m=i&&i.p>1;show('partBox',m);show('qtyBox',!m);
  if(m){if($('parts').dataset.c!==c){$('parts').dataset.c=c;$('parts').innerHTML=Array.from({length:i.p},(_,k)=>`<div><label for="part${k}">Part ${k+1}</label><input id="part${k}" inputmode="numeric" autocomplete="off" enterkeyhint="next"></div>`).join('')}
   all('#parts input').forEach((e,k)=>{if(e.value!==(W.parts[k]||''))e.value=W.parts[k]||''});sets(i)}}
 function sets(i){const v=Array.from({length:i.p},(_,k)=>num(W.parts[k]||''));if(v.some(isNaN)){$('sets').textContent='Fill in every part. Write 0 if a part is missing.';return NaN}
@@ -314,11 +315,11 @@ function search(){
  $('hits').innerHTML=HITS.map((i,k)=>`<button type="button" data-i="${k}"><span>${esc(i.n)}</span><span class="row"><span class="hint">${esc(i.c)}, ${esc(i.u)}</span>${STOCK[W.s.orgCode]?tag(status(i.c)):''}</span></button>`).join('')+(L.length>20?'<p class="hint" style="padding:10px 12px">More items match. Type more to make the list shorter.</p>':'')
   +(more?`<p style="padding:12px">${t.length<2?'Type 2 or more letters or numbers.':navigator.onLine?'Searching…':weak?'There is no internet, so this device cannot search now. You can use “Item not in the list”.':'There is no internet, so only a part of the list can be searched. You can use “Item not in the list”.'}</p>`:HITS.length?'':'<p style="padding:12px">No item matches. Press “Item not in the list”.</p>');
  $('unl').classList.toggle('call',!HITS.length&&!more);show('hits',true)}
-function pick(i){W.item=i&&{c:i.c,n:i.n,u:i.u,p:1};W.code=i?i.c:NEW;W.parts=[];if(!i){const t=$('q').value.trim();if(t)$(/^[\d-]+$/.test(t)?'newCode':'newName').value=t;F2.forEach(k=>W.d2[k]=$(k).value)}show('hits',false);drawItem();keep();$(i||$('newName').value||$('newCode').value?'qty':'newName').focus({preventScroll:true});if(!wide.matches)$('item').scrollIntoView({block:'start'})}
-const NONAME='No name written';      // Everything about an item that is not in the list is optional. Only the quantity is needed.
+function pick(i){W.item=i&&{c:i.c,n:i.n,u:i.u,p:1};W.code=i?i.c:NEW;W.parts=[];if(!i){const t=$('q').value.trim();if(t)$(/^[\d-]+$/.test(t)?'newCode':'newName').value=t;F2.forEach(k=>W.d2[k]=$(k).value)}show('hits',false);drawItem();keep();$(i?'qty':$('newName').value||$('newCode').value?'newKind':'newName').focus({preventScroll:true});if(!wide.matches)$('item').scrollIntoView({block:'start'})}
+const NONAME='No name written';      // An item that is not in the list needs only two things: WIP or SFG, and the quantity. WIP or SFG goes where other items have their UOM.
 function build(){
  const i=thing(),v=k=>$(k).value.trim();const was=W.edit&&S.lines.find(l=>l.id===W.edit),name=i?i.n:v('newName')||(v('newCode')?`${NONAME}, code ${v('newCode')}`:was&&was.un&&was.name.startsWith(NONAME)?was.name:`${NONAME} (${S.me.id}, ${new Date().toLocaleTimeString('en-GB')})`);
- const u=i?i.u:(inList('newUnit',v('newUnit'))||{v:v('newUnit')}).v;let qty,parts=null;
+ const u=i?i.u:v('newKind');if(!u&&!i)return['newKind','Choose WIP or SFG.'];let qty,parts=null;
  if(i&&i.p>1){qty=sets(i);if(isNaN(qty))return['part0','Fill in every part with a number.'];parts=W.parts.slice(0,i.p).map(num);if(parts.some(n=>n%1))return['part0','Parts must be whole numbers.']}
  else{qty=num(v('qty'));if(isNaN(qty))return['qty','Write the physical quantity as a number.'];if(WHOLE.test(u)&&qty%1)return['qty',`This item is counted in whole numbers (${u}).`]}
  const dmg=v('dmg')?num(v('dmg')):0;if(isNaN(dmg))return['dmg','Write the damaged quantity as a number.'];if(WHOLE.test(u)&&dmg%1)return['dmg','The damaged quantity must be a whole number.'];if(dmg>qty)return['dmg','The damaged quantity cannot be more than the physical quantity.'];
@@ -396,20 +397,20 @@ on('place','submit',e=>{e.preventDefault();const v=k=>$(k).value.trim();
  const bad=[['fac',wrong('fac')],['orgCode',wrong('orgCode')],['org',wrong('org')],['ou',wrong('ou')],['building',s.building?'':'Write the building.']].find(b=>b[1]);if(bad){say('e1',bad[1]);$(bad[0]).focus();return}
  say('e1');say('msg');W.s=s;go('count');next();if(STOCK[s.orgCode]!==undefined)getStock()});
 on('change','click',()=>{if(W.edit)clearItem(true);go('place','building')});
-const step=(a,b)=>on(a,'keydown',e=>{if(e.key==='Enter'){e.preventDefault();b()}});step('rack',()=>$('bin').focus());step('bin',()=>$('clue').focus());step('clue',()=>$(!W.code?'q':W.code===NEW?'newName':thing().p>1?'part0':'qty').focus());step('newName',()=>$('newCode').focus());step('newCode',()=>$('newUnit').focus());
+const step=(a,b)=>on(a,'keydown',e=>{if(e.key==='Enter'){e.preventDefault();b()}});step('rack',()=>$('bin').focus());step('bin',()=>$('clue').focus());step('clue',()=>$(!W.code?'q':W.code===NEW?'newName':thing().p>1?'part0':'qty').focus());step('newName',()=>$('newCode').focus());step('newCode',()=>$('newKind').focus());step('newKind',()=>$('qty').focus());
 on('q','input',()=>{clearTimeout(typing);typing=setTimeout(hits,full()?Math.max(90,Math.min(500,searchTime*1.5)):0)});
 on('q','keydown',e=>{const b=[...$('hits').querySelectorAll('button')];if(e.key==='Enter')e.preventDefault();if($('hits').hidden||!b.length)return;let k=b.findIndex(x=>x.classList.contains('on'));
  if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();b[k]?.classList.remove('on');k=(k+(e.key==='ArrowDown'?1:k<0?0:-1)+b.length)%b.length;b[k].classList.add('on');b[k].scrollIntoView({block:'nearest'})}
  if(e.key==='Enter'){const x=k>=0?k:b.length===1?0:HITS.findIndex(i=>i.c===$('q').value.trim());if(HITS[x])pick(HITS[x])}});
 on('hits','click',e=>{const b=e.target.closest('[data-i]');if(b&&HITS[b.dataset.i])pick(HITS[b.dataset.i])});on('unl','click',()=>pick(null));
-const other=()=>{W.code='';W.item=null;W.parts=[];$('parts').dataset.c='';['qty','newName','newCode','newUnit'].forEach(i=>$(i).value=W.d2[i]='');show('twice',false);say('e2');drawItem();keep();$('q').focus()};on('other','click',other);
+const other=()=>{W.code='';W.item=null;W.parts=[];$('parts').dataset.c='';['qty','newName','newCode','newKind'].forEach(i=>$(i).value=W.d2[i]='');show('twice',false);say('e2');drawItem();keep();$('q').focus()};on('other','click',other);
 on('f2','keydown',e=>{if(e.key==='Escape'&&W.code){e.preventDefault();other()}const m=e.target.id.match(/^part(\d+)$/);if(m&&e.key==='Enter'&&$('part'+(+m[1]+1))){e.preventDefault();$('part'+(+m[1]+1)).focus()}});
-on('f2','input',e=>{F2.forEach(i=>W.d2[i]=$(i).value);const m=e.target.id.match(/^part(\d+)$/);if(m){W.parts[+m[1]]=e.target.value;sets(thing())}if(W.code===NEW){$('uom').textContent=$('newUnit').value;if(e.target.id==='newCode')drawItem()}show('twice',false);say('e2');soon()});
+on('f2','input',e=>{F2.forEach(i=>W.d2[i]=$(i).value);const m=e.target.id.match(/^part(\d+)$/);if(m){W.parts[+m[1]]=e.target.value;sets(thing())}if(W.code===NEW&&e.target.id==='newCode')drawItem();show('twice',false);say('e2');soon()});
 on('f2','submit',e=>{e.preventDefault();if(W.code)count(false)});
 on('yesTwice','click',()=>count(true));on('noTwice','click',()=>{clearItem(true);draw();$('q').focus()});on('cancel','click',()=>{clearItem(true);go('review')});
 const listClick=e=>{const b=e.target.closest('button');if(!b)return;const id=b.dataset.e||b.dataset.d||b.dataset.r,l=S.lines.find(x=>x.id===id);if(!l)return;
  if(b.dataset.d||b.dataset.r){if(W.edit)clearItem(true);W.undo.push({id,was:l});S.lines[S.lines.indexOf(l)]={...l,del:!!b.dataset.d,v:up(l.v),sent:false,log:[...(l.log||[]),`${b.dataset.d?'Deleted':'Put back'} at ${stamp()}`]};draw();return}
- clearItem(true);W.edit=id;W.code=l.un?NEW:l.code;W.item=l.un?null:{c:l.code,n:l.name,u:l.uom,p:(l.parts||[]).length||1};W.parts=(l.parts||[]).map(String);W.d2={rack:l.rack,bin:l.bin,clue:l.clue,newName:l.un&&!l.name.startsWith(NONAME)?l.name:'',newCode:l.un?l.code:'',newUnit:l.un&&l.uom?(inList('newUnit',l.uom)||(S.units=[...(S.units||[]),l.uom]),l.uom):'',qty:l.parts?'':String(l.qty),dmg:l.dmg?String(l.dmg):'',rem:l.rem};fill();go('count',l.parts?'part0':'qty')};
+ clearItem(true);W.edit=id;W.code=l.un?NEW:l.code;W.item=l.un?null:{c:l.code,n:l.name,u:l.uom,p:(l.parts||[]).length||1};W.parts=(l.parts||[]).map(String);W.d2={rack:l.rack,bin:l.bin,clue:l.clue,newName:l.un&&!l.name.startsWith(NONAME)?l.name:'',newCode:l.un?l.code:'',newKind:l.un&&/^(WIP|SFG)$/.test(l.uom)?l.uom:'',qty:l.parts?'':String(l.qty),dmg:l.dmg?String(l.dmg):'',rem:l.rem};fill();go('count',l.parts?'part0':'qty')};
 ['lines1','lines2','goneL'].forEach(i=>on(i,'click',listClick));
 on('undo2','click',()=>{const u=W.undo.pop();if(!u)return;const k=S.lines.findIndex(l=>l.id===u.id),l=S.lines[k],log=[...(l.log||[]),`Undone at ${stamp()}`];S.lines[k]=u.was?{...u.was,v:up(l.v),sent:false,log}:{...l,del:true,v:up(l.v),sent:false,log};draw()});
 on('flt','input',()=>{shown=100;drawList()});on('more2','click',()=>{shown+=100;drawList()});on('chips','click',e=>{const b=e.target.closest('button');if(b){kind=b.dataset.k;drawList()}});
@@ -439,13 +440,13 @@ function renew(){const z=low(ZONE),here=l=>low(l.zone||'')===z;S.fresh=S.fresh||
  const n=S.lines.length,was=!!S.me;if(!n&&!was){const[c,k]=phone();savePhone(c,k);return false}      // Nothing to forget. The person may be writing his details at this moment.
  S.lines=S.lines.filter(l=>!here(l)||Date.parse(l.at)-AHEAD>=FRESH);const gone=n-S.lines.length;
  if(S.lines.some(here)||(n&&!gone)){if(gone){S.old=[];Object.values(S.w).forEach(w=>{w.undo=[];if(w.edit&&!S.lines.some(l=>l.id===w.edit))Object.assign(w,{edit:'',code:'',item:null,parts:[],d2:{}})})}return!!gone}
- S={...blank(),lines:S.lines,fresh:S.fresh,units:S.units};W=work();kind='';$('pbirth').value='';const[c,k]=phone();savePhone(c,k);if(was)say('msg','The test is over. The test counts are removed from this device. Write your own details one time to start.');return true}
+ S={...blank(),lines:S.lines,fresh:S.fresh};W=work();kind='';$('pbirth').value='';const[c,k]=phone();savePhone(c,k);if(was)say('msg','The test is over. The test counts are removed from this device. Write your own details one time to start.');return true}
 function load(){let o=null;try{o=JSON.parse(localStorage.getItem(KEY))}catch(e){}if(o&&o.v===3)S={...blank(),...o};renew();const old=Date.now()-3*864e5;S.lines=S.lines.filter(l=>!(l.sub&&l.sent&&Date.parse(l.at)<old));
  if(S.me){W={...work(),...S.w[S.me.id]};['fac','ou','org'].forEach(k=>{if(W.d1[k]==='*'){W.d1[k]=W.d1[k+'Name']||'';W.d1.own={...(W.d1.own||{}),[k]:W.d1[k]}}});S.w[S.me.id]=W;names();if(W.code&&W.code!==NEW&&!W.item)W.code='';if(W.s&&(W.s.zone||'')!==ZONE&&!mine().length){W.s=null;W.d1={}}}}
 // The location or the OU of the chosen ORG may have a new name in the list.
 function names(){const l=W.s&&LINES.find(l=>l[3]===W.s.orgCode&&l[2]===W.s.org);if(!l)return;const ou=OUS.includes(W.s.ou)||(W.d1.own||{}).ou===W.s.ou?W.s.ou:l[1],at=LINES.some(x=>x[0]===W.s.factory)||(W.d1.own||{}).fac===W.s.factory?W.s.factory:l[0];W.s.factory=at;W.s.ou=ou;if(W.d1.orgCode===codeOf(l)){W.d1.fac=at;W.d1.ou=ou}}
 function use(text,live){const d=JSON.parse(text);if(d.problem)return;if(live&&d.now)AHEAD=Date.now()-d.now;FRESH=d.fresh||0;ZONE=d.zone||'';LINES=d.factories;OUS=d.ous||[];SHUT=d.shut||[];PACKS=(d.packs||[]).map(([k,n,lines])=>{const old=PACKS.find(p=>p.k===k);return old||{k,n,lines,got:0,raw:null,low:''}});
- EVERY=d.every*1000;TEST=d.test;$('ver').textContent='38'}
+ EVERY=d.every*1000;TEST=d.test;$('ver').textContent='39'}
 // Opening the form. Nobody waits for Google when it is not needed:
 // 1. This device has the lists from an earlier time: the whole form opens at once. The newest lists come a few seconds later.
 // 2. A new device: part 1. You opens at once. The lists come while the person writes.
