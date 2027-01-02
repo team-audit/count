@@ -140,12 +140,13 @@ const uid=()=>S.me?S.me.id:'',mine=()=>S.lines.filter(l=>!l.sub&&!l.del&&l.staff
 const key=l=>l.un?'new '+low(l.name):l.code,total=L=>{const n=new Set(L.map(key)).size;return L.length?`${many(L.length,'line')}, ${n===1?'1 item':n+' different items'}`:'No items yet'};
 // The item status, like in the depot: a, in the stock of the ORG. n, in the item list but not in this stock. c, not in the item list. s, this ORG has no book stock yet.
 let STOCK={};const stOf=(org,un,c)=>{const B=STOCK[org],k=low(c||'');return un?(B&&k&&B.has(k)?'a':'c'):B?(B.has(k)?'a':'n'):'s'},status=c=>stOf(W.s?W.s.orgCode:'',c===NEW,c===NEW?$('newCode').value:c),thing=()=>W.code&&W.code!==NEW?W.item:null;
-const tag=s=>`<span class="tag ${s}">${WORD[s]}</span>`,SKEY='annual-count-stock';
-// The stock codes of the chosen ORG. This runs in the background, so nobody waits for it. The device keeps them for when there is no internet.
-let askStock=0;function getStock(){clearTimeout(askStock);const c=W.s&&W.s.orgCode;if(!c)return;let K={};try{K=JSON.parse(localStorage.getItem(SKEY)||'{}')}catch(e){}
- const put=L=>{STOCK[c]=L?new Set(L):null;S.lines.forEach(l=>{if(l.orgCode===c)l.st=stOf(c,l.un,l.code)});drawItem();drawList();if($('q').value.trim()&&!W.code)hits();keep()};
- if(STOCK[c]===undefined&&K[c]!==undefined)put(K[c]);
- call('getStock',c).then(t=>{const L=JSON.parse(t).codes;put(L);delete K[c];K[c]=L;const o=Object.entries(K).slice(-3).filter(([k,v])=>!v||v.length<15000);try{localStorage.setItem(SKEY,JSON.stringify(Object.fromEntries(o)))}catch(e){}}).catch(()=>{askStock=setTimeout(getStock,30000)})}
+const tag=s=>`<span class="tag ${s}">${WORD[s]}</span>`,SKEY='annual-count-stock',OKEY='annual-count-own';
+// The stock codes of the chosen ORG, and its stock items that are not in the item list (OWN). This runs in the background, so nobody waits for it. The device keeps them for when there is no internet.
+const OWN={};let askStock=0;function getStock(){clearTimeout(askStock);const c=W.s&&W.s.orgCode;if(!c)return;const read=k=>{try{return JSON.parse(localStorage.getItem(k)||'{}')}catch(e){return{}}},K=read(SKEY),O=read(OKEY);
+ const put=(L,M)=>{STOCK[c]=L?new Set(L):null;OWN[c]=(M||[]).map(item);S.lines.forEach(l=>{if(l.orgCode===c)l.st=stOf(c,l.un,l.code)});drawItem();drawList();if($('q').value.trim()&&!W.code)hits();keep()};
+ const save=(k,K,L,most)=>{delete K[c];K[c]=L;const o=Object.entries(K).slice(-3).filter(([k,v])=>!v||v.length<most);try{localStorage.setItem(k,JSON.stringify(Object.fromEntries(o)))}catch(e){}};
+ if(STOCK[c]===undefined&&K[c]!==undefined)put(K[c],O[c]);
+ call('getStock',c).then(t=>{const a=JSON.parse(t),M=a.more||[];put(a.codes,M);save(SKEY,K,a.codes,15000);save(OKEY,O,M,3000)}).catch(()=>{askStock=setTimeout(getStock,30000)})}
 const spot=l=>[l.rack&&'rack '+l.rack,l.bin&&'bin '+l.bin,l.clue].filter(Boolean).join(', '),place=l=>[`Building ${l.building}`,l.floor&&'floor '+l.floor,spot(l)].filter(Boolean).join(', ');
 const uniq=L=>[...new Set(L)],src=ou=>{const L=LINES.filter(l=>low(l[0])===low($('fac').value)),M=L.length?L:LINES,O=ou?M.filter(l=>low(l[1])===low($('ou').value)):[];return O.length?O:M};
 // The boxes with a list. People can write in them, and the list gets shorter with every letter or number.
@@ -310,6 +311,7 @@ let searchTime=0;function hits(){const a=performance.now();search();searchTime=p
 function search(){
  const t=simple($('q').value);if(!t||!W.s||!PACKS.length){HITS=[];show('hits',false);$('unl').classList.toggle('call',!!t&&!PACKS.length);return}
  let L=scan(t);const local=full();if(!local){const had=new Set(L.map(i=>i.c+i.n));L=L.concat((GOOGLE[t]||[]).filter(i=>!had.has(i.c+i.n)))}
+ const words=t.split(' ').filter(Boolean),codes=new Set(L.map(i=>low(i.c)));L=L.concat((OWN[W.s.orgCode]||[]).filter(i=>words.every(x=>i.s.includes(x))&&!codes.has(low(i.c))));
  HITS=L.map(i=>[first(i,t),i]).sort((a,b)=>a[0]-b[0]||a[1].n.length-b[1].n.length||(a[1].c<b[1].c?-1:1)).slice(0,20).map(x=>x[1]);
  const more=!local&&!GOOGLE[t];if(more)askGoogle(t);
  $('hits').innerHTML=HITS.map((i,k)=>`<button type="button" data-i="${k}"><span>${esc(i.n)}</span><span class="row"><span class="hint">${esc(i.c)}, ${esc(i.u)}</span>${STOCK[W.s.orgCode]?tag(status(i.c)):''}</span></button>`).join('')+(L.length>20?'<p class="hint" style="padding:10px 12px">More items match. Type more to make the list shorter.</p>':'')
@@ -448,7 +450,7 @@ function load(){let o=null;try{o=JSON.parse(localStorage.getItem(KEY))}catch(e){
 // The location or the OU of the chosen ORG may have a new name in the list.
 function names(){const l=W.s&&LINES.find(l=>l[3]===W.s.orgCode&&l[2]===W.s.org);if(!l)return;const ou=OUS.includes(W.s.ou)||(W.d1.own||{}).ou===W.s.ou?W.s.ou:l[1],at=LINES.some(x=>x[0]===W.s.factory)||(W.d1.own||{}).fac===W.s.factory?W.s.factory:l[0];W.s.factory=at;W.s.ou=ou;if(W.d1.orgCode===codeOf(l)){W.d1.fac=at;W.d1.ou=ou}}
 function use(text,live){const d=JSON.parse(text);if(d.problem)return;if(live&&d.now)AHEAD=Date.now()-d.now;FRESH=d.fresh||0;ZONE=d.zone||'';LINES=d.factories;OUS=d.ous||[];SHUT=d.shut||[];PACKS=(d.packs||[]).map(([k,n,lines])=>{const old=PACKS.find(p=>p.k===k);return old||{k,n,lines,got:0,raw:null,low:''}});
- EVERY=d.every*1000;TEST=d.test;$('ver').textContent='40'}
+ EVERY=d.every*1000;TEST=d.test;$('ver').textContent='41'}
 // Opening the form. Nobody waits for Google when it is not needed:
 // 1. This device has the lists from an earlier time: the whole form opens at once. The newest lists come a few seconds later.
 // 2. A new device: part 1. You opens at once. The lists come while the person writes.
